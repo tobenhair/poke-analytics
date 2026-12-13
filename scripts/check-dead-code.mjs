@@ -1,5 +1,5 @@
 // ============================================================
-// Dead-code checker for index.html
+// Dead-code checker for the app (index.html + css/ + js/)
 // ============================================================
 // The Jul 2026 audit found 14 unused CSS rules, element IDs and functions that
 // had accumulated with nobody noticing — in a single 5,200-line file, dead
@@ -34,20 +34,37 @@
 //      worse than none.
 // ============================================================
 
+// ── Which files ──
+// The app is index.html plus, as it is split up, css/**/*.css and js/**/*.js
+// (scripts/app-files.mjs). They are read as one body of source: a class styled in
+// css/board.css and applied by js/analysis/board.js is alive, exactly as it was
+// when both lived in index.html. A path given on the command line checks that
+// one HTML file alone (its own inline <style>/<script> only).
+
 import { readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
+import { readAppFiles } from './app-files.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FILE = process.argv.find((a) => a.endsWith('.html')) || join(root, 'index.html');
 const VERBOSE = process.argv.includes('--verbose');
+const argFile = process.argv.find((a) => a.endsWith('.html'));
+const files = argFile
+  ? [{ path: argFile, kind: 'html', text: readFileSync(argFile, 'utf8') }]
+  : readAppFiles();
+const LABEL = argFile ? basename(argFile) : `${files.length} app file(s)`;
 
-const html = readFileSync(FILE, 'utf8');
+const html = files.filter((f) => f.kind === 'html').map((f) => f.text).join('\n');
+const cssFiles = files.filter((f) => f.kind === 'css').map((f) => f.text).join('\n');
+const jsFiles = files.filter((f) => f.kind === 'js').map((f) => f.text).join('\n');
 
 // Regions: a class used only inside <style> is still dead; used in markup or a
 // JS template literal, it is alive.
-const styleBlocks = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n');
-const scriptBlocks = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+const styleBlocks = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n') + '\n' + cssFiles;
+// An `import { a, b } from …` or `export { a }` list names a binding without
+// using it, so module plumbing is stripped before counting — otherwise a
+// function that is exported, imported and never called would look alive.
+const scriptBlocks = ([...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n') + '\n' + jsFiles)
+  .replace(/^\s*import\s*\{[^}]*\}\s*from\s*['"][^'"]+['"];?/gm, '')
+  .replace(/^\s*export\s*\{[^}]*\}(\s*from\s*['"][^'"]+['"])?;?/gm, '');
 const markup = html
   .replace(/<style>[\s\S]*?<\/style>/g, '')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '');
@@ -91,7 +108,7 @@ for (const m of styleBlocks.matchAll(/([^{}]+)\{\s*\}/g)) {
 // ── 3. Element IDs nothing refers to ──
 // Referenced from JS ('id' / "id" / #id), CSS (#id), or markup's own
 // relationship attributes (label/for, aria-*, href anchors).
-const ids = new Set([...html.matchAll(/\bid="([A-Za-z0-9_-]+)"/g)].map((m) => m[1]));
+const ids = new Set([...(html + '\n' + jsFiles).matchAll(/\bid="([A-Za-z0-9_-]+)"/g)].map((m) => m[1]));
 for (const id of [...ids].sort()) {
   const refs =
     count(scriptBlocks, `'${id}'`) + count(scriptBlocks, `"${id}"`) + count(scriptBlocks, `#${id}`) +
@@ -107,8 +124,9 @@ for (const id of [...ids].sort()) {
 
 // ── 4. Functions declared but never called ──
 // Named function *expressions* (e.g. the `(async function boot(){…})()` IIFE)
-// are declarations that call themselves, so only match statement position.
-const fnNames = new Set([...scriptBlocks.matchAll(/(?:^|\n)\s*function\s+([A-Za-z0-9_$]+)\s*\(/g)].map((m) => m[1]));
+// are declarations that call themselves, so only match statement position —
+// optionally `export`ed and/or `async`.
+const fnNames = new Set([...scriptBlocks.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/g)].map((m) => m[1]));
 for (const fn of [...fnNames].sort()) {
   const declarations = count(scriptBlocks, `function ${fn}(`);
   const total = count(scriptBlocks, fn) + count(markup, fn);
@@ -124,13 +142,13 @@ if (VERBOSE && allowed.length) {
 }
 
 if (!findings.length) {
-  console.log(`✓ No dead code found in ${basename(FILE)}.`);
+  console.log(`✓ No dead code found in ${LABEL}.`);
   console.log(`  ${cssClasses.size} CSS classes · ${ids.size} element IDs · ${fnNames.size} functions` +
     (allowed.length ? ` · ${allowed.length} runtime-constructed name(s) allowlisted` : ''));
   process.exit(0);
 }
 
-console.error(`✕ ${findings.length} unreferenced item${findings.length === 1 ? '' : 's'} in ${basename(FILE)}:\n`);
+console.error(`✕ ${findings.length} unreferenced item${findings.length === 1 ? '' : 's'} in ${LABEL}:\n`);
 for (const f of findings) console.error(`  • ${f.kind}: ${f.name} — ${f.hint}`);
 console.error(
   '\nEach is either genuinely dead (delete it) or built at runtime (add it to ' +

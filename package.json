@@ -14,6 +14,7 @@
     "test": "npm run test:unit && npm run validate && npm run check:dead-code && npm run check:design-tokens && npm run test:e2e",
     "scale:fixture": "node scripts/gen-scale-fixture.mjs",
     "scale:measure": "node scripts/measure-scale.mjs",
+    "style:diff": "node scripts/style-diff.mjs",
     "cardmarket:spike": "node scripts/cardmarket-spike.mjs",
     "cardmarket:ingest": "node scripts/cardmarket-ingest.mjs"
   },
