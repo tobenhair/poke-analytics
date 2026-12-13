@@ -296,6 +296,22 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   options + datasets, so the time axis comes along for free). The scatter (§02, x
   = age) and the board-lens bar chart are not time series and are untouched. This
   relies on **`histDates` being chronological** (see the data-model note below).
+- **Every time-series chart carries 7D · 30D · 6M · 1Y · All range pills.**
+  A `.range-pills[data-range=<key>]` container (filled by `buildRangePills()` in
+  `INIT`; one delegated click listener) sits above each: §03 (`hist`), §04
+  (`svb`), the Portfolio value chart (`portfolio`), one group in the drill-down
+  driving **both** its charts (`drill`), and the enlarged view (`zoom`). The
+  window is session state in `chartRange[key]` (days, 0 = All) and is applied as
+  the x-axis `min`/`max` by `timeXScale(ticksStyle, rangeKey)` — the data is
+  untouched, and Chart.js sizes the y-axis from only the points inside the x
+  bounds, so a short window rescales. `rangeBounds()` anchors on the latest
+  snapshot and clamps to the first, so a range longer than the history equals
+  All. A pill click updates the live chart in place (`setChartRange()` →
+  `RANGE_TARGETS`); re-renders read the state. The enlarged view opens at the
+  source's window (`ZOOM_SOURCES[k].range`) and a range change there
+  **rebuilds** the clone (`rebuildZoomChart()`) rather than tweaking options —
+  the zoom plugin pins its `'original'` limits on first use. A new time-series
+  chart should pass a range key to `timeXScale` and add a container.
 - **On a phone the Portfolio value chart drops its axes (Collectr pattern) but
   stays inside its card — drill-down charts keep their axes.** Below 680px only
   the **Portfolio value chart** loses its axis labels: it's the hero "what's my

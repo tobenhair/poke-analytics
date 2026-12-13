@@ -194,6 +194,64 @@ test('an analytical chart expands to a full-screen, zoomable dialog', async ({ p
   await expect(page.locator('#chart-zoom-modal')).not.toHaveClass(/open/);
 });
 
+test('time-range pills window every time-series chart (inline and enlarged)', async ({ page }) => {
+  // 7D/30D/6M/1Y/All set the x-axis bounds, anchored on the latest snapshot and
+  // never before the first; the y-axis rescales to the points inside the window.
+  // Reduced motion: the reveal-on-scroll fade would move a pill mid-click.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await routeLocalLibs(page);
+  await forceStaticMode(page);
+  await page.goto('/');
+  await page.locator('.tab-btn[data-tab="analysis"]').click();
+  // Tick two board rows so the (empty-by-default) chart has lines.
+  await settleFx(page);   // let the FX-driven board re-render land first
+  await expandBoard(page);
+  const boxes = page.locator('#product-tbody tr.grp-product .sel-check');
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  await page.waitForFunction(() => window.Chart.getChart('trend-chart')?.data.datasets.length > 0);
+
+  const pills = page.locator('.range-pills[data-range="hist"] .pill');
+  await expect(pills).toHaveText(['7D', '30D', '6M', '1Y', 'All']);
+  await expect(page.locator('.range-pills[data-range="hist"] .pill.active')).toHaveText('All');
+
+  const read = () => page.evaluate(() => {
+    const c = window.Chart.getChart('trend-chart');
+    const xs = c.data.datasets.flatMap(d => d.data.map(p => p.x));
+    return { min: c.scales.x.min, max: c.scales.x.max, first: Math.min(...xs), last: Math.max(...xs),
+             yMin: c.scales.y.min, yMax: c.scales.y.max };
+  });
+  const all = await read();
+  expect(all.min).toBe(all.first);
+  expect(all.max).toBe(all.last);
+
+  await pills.filter({ hasText: '30D' }).click();
+  await expect(pills.filter({ hasText: '30D' })).toHaveAttribute('aria-pressed', 'true');
+  const d30 = await read();
+  expect(d30.max).toBe(all.last);
+  expect(d30.min).toBe(all.last - 30 * 86400000);
+  // A range longer than the history clamps to the first snapshot.
+  await pills.filter({ hasText: '1Y' }).click();
+  expect((await read()).min).toBe(all.first);
+
+  // The enlarged copy opens at the inline window and has its own pills.
+  await pills.filter({ hasText: '30D' }).click();
+  const expand = page.locator('.chart-expand-btn[data-chart="hist"]');
+  await expand.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  await expand.click();
+  const zoomPills = page.locator('.range-pills[data-range="zoom"]');
+  await expect(zoomPills).toBeVisible();
+  await expect(zoomPills.locator('.pill.active')).toHaveText('30D');
+  await expect.poll(() => page.evaluate(() => window.Chart.getChart('chart-zoom-canvas')?.scales.x.min))
+    .toBe(d30.min);
+  await zoomPills.locator('.pill', { hasText: 'All' }).click();
+  await expect.poll(() => page.evaluate(() => window.Chart.getChart('chart-zoom-canvas')?.scales.x.min))
+    .toBe(all.first);
+  await page.keyboard.press('Escape');
+  // The inline chart kept its own window.
+  expect((await read()).min).toBe(d30.min);
+});
+
 test('time-series line charts are continuous — no default point markers', async ({ page }) => {
   // Price-History (§03) and SV/Booster-Trend (§04) render as clean lines with
   // pointRadius 0; a point surfaces only on hover (pointHoverRadius). The scatter

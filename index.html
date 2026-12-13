@@ -467,6 +467,11 @@
      selection (add via the dropdown, remove via ×); the chart's own legend is
      the show/hide toggle. Built from existing tokens. */
   .cmp-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  /* Time-range pills above every time-series chart (buildRangePills()): the
+     shared .pill, one step smaller, right-aligned so it sits over the axis end
+     the window is anchored on (the latest snapshot). */
+  .range-pills { display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .range-pills .pill { padding: 4px 10px; font-size: var(--text-xs); }
   .cmp-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 2px; }
   .cmp-chip {
     display: inline-flex; align-items: center; gap: 7px;
@@ -2675,6 +2680,7 @@
     <h2 id="chart-zoom-title">Chart</h2>
     <div class="chart-zoom-body"><canvas id="chart-zoom-canvas"></canvas></div>
     <div class="chart-zoom-foot">
+      <div class="range-pills" data-range="zoom" hidden></div>
       <span class="chart-zoom-hint">Scroll or pinch to zoom · drag to pan</span>
       <button type="button" id="chart-zoom-reset" class="pill">Reset zoom</button>
     </div>
@@ -2707,6 +2713,8 @@
 
     <div class="modal-section">
       <h3>Price history · fair-price band</h3>
+      <!-- One range for both drill-down charts (price + SV/Booster). -->
+      <div class="range-pills" data-range="drill"></div>
       <div class="drill-chart"><canvas id="drill-price-chart"></canvas></div>
     </div>
 
@@ -3462,6 +3470,7 @@
     </div>
     <div class="cmp-chips" id="hist-chips"></div>
     <div class="chart-panel">
+      <div class="range-pills" data-range="hist"></div>
       <canvas id="trend-chart"></canvas>
     </div>
   </div>
@@ -3484,6 +3493,7 @@
     </div>
     <div class="cmp-chips" id="svb-chips"></div>
     <div class="chart-panel">
+      <div class="range-pills" data-range="svb"></div>
       <canvas id="ratio-chart" style="max-height: 260px;"></canvas>
     </div>
   </div>
@@ -3514,6 +3524,7 @@
       <!-- On a phone this wrap goes full-bleed (edge-to-edge) — see the mobile
            CSS; padding/height live in CSS so the media query can override them. -->
       <div class="chart-panel" id="portfolio-value-chart-wrap">
+        <div class="range-pills" data-range="portfolio"></div>
         <canvas id="portfolio-value-chart"></canvas>
       </div>
       <div id="portfolio-value-empty" class="balancer-empty" style="display:none;">Add holdings below to see how their value has moved across the tracked snapshots.</div>
@@ -4808,9 +4819,10 @@ function fmtDateTick(ms) {
 // snapshot timestamps (`bounds:'data'` pins the first/last sample to the edges,
 // as the category axis did), its ticks labelled as dates. `ticksStyle` carries
 // the per-chart colour/font; the date callback + rotation are merged on top.
-function timeXScale(ticksStyle) {
+function timeXScale(ticksStyle, rangeKey) {
+  const b = rangeBounds(rangeKey ? chartRange[rangeKey] : 0);
   return {
-    type: 'linear', bounds: 'data',
+    type: 'linear', bounds: 'data', min: b.min, max: b.max,
     grid: { color: 'rgba(255,255,255,0.05)' },
     ticks: Object.assign({}, ticksStyle, {
       callback: v => fmtDateTick(v), maxRotation: 45, minRotation: 45, autoSkipPadding: 16,
@@ -4822,6 +4834,68 @@ function timeXScale(ticksStyle) {
 function timeTooltipTitle(items) {
   return items && items.length ? fmtDateTick(items[0].parsed.x) : '';
 }
+
+// ── Time-range pills (7D · 30D · 6M · 1Y · All) ──
+// Every time-series chart carries a `.range-pills[data-range=<key>]` group; the
+// chosen window lives in chartRange[key] (days, 0 = all) and is applied as the x
+// axis' min/max — the data itself is untouched. Chart.js sizes the y axis from
+// only the points inside the x bounds, so a short window rescales to what's in
+// view. The window is anchored on the latest snapshot and never reaches back
+// past the first one, so a range longer than the history just shows it all.
+// Keys: hist / svb (§03/§04), portfolio, drill (both drill-down charts), zoom
+// (the enlarged clone). Session-only state; each re-render reads it.
+const TIME_RANGES = [['7D', 7], ['30D', 30], ['6M', 182], ['1Y', 365], ['All', 0]];
+const chartRange = { hist: 0, svb: 0, portfolio: 0, drill: 0, zoom: 0 };
+const DAY_MS = 86400000;
+function rangeBounds(days) {
+  if (!days) return { min: undefined, max: undefined };
+  const ts = histTimes().filter(Number.isFinite);
+  if (!ts.length) return { min: undefined, max: undefined };
+  const max = Math.max(...ts), first = Math.min(...ts);
+  return { min: Math.max(first, max - days * DAY_MS), max };
+}
+// The live chart(s) each key drives. Resolved lazily — the compare views and the
+// drill-down/portfolio charts are created later.
+const RANGE_TARGETS = {
+  hist:      () => [cmpHist.getChart()],
+  svb:       () => [cmpSvb.getChart()],
+  portfolio: () => [portfolioValueChart],
+  drill:     () => [drillPriceChart, drillSvbChart],
+};
+function buildRangePills() {
+  document.querySelectorAll('.range-pills[data-range]').forEach(group => {
+    const key = group.dataset.range;
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Time range');
+    group.innerHTML = TIME_RANGES.map(([label, days]) =>
+      `<button class="pill" type="button" data-days="${days}">${label}</button>`).join('');
+    syncRangePills(key);
+  });
+}
+function syncRangePills(key) {
+  document.querySelectorAll(`.range-pills[data-range="${key}"] .pill`).forEach(btn => {
+    const on = Number(btn.dataset.days) === chartRange[key];
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+function setChartRange(key, days) {
+  chartRange[key] = days;
+  syncRangePills(key);
+  if (key === 'zoom') { rebuildZoomChart(); return; }
+  const b = rangeBounds(days);
+  (RANGE_TARGETS[key] ? RANGE_TARGETS[key]() : []).forEach(c => {
+    if (!c) return;
+    c.options.scales.x.min = b.min;
+    c.options.scales.x.max = b.max;
+    c.update();
+  });
+}
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.range-pills .pill');
+  if (!btn) return;
+  setChartRange(btn.closest('.range-pills').dataset.range, Number(btn.dataset.days));
+});
 
 // Capped series palette — the legibility cap the design-review skill calls for.
 // Six distinct hues: the three chart accent tokens plus three identity-only
@@ -5022,7 +5096,7 @@ function createCompareView(cfg) {
     }
 
     const scales = Object.assign(
-      { x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }) },
+      { x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, cfg.rangeKey) },
       mode === 'product' ? cfg.productScale(hasExtra) : cfg.setScale(),   // set + era share the roll-up (per-booster) axis
       extraScales
     );
@@ -5111,7 +5185,7 @@ function createCompareView(cfg) {
 // currency; the axes/tooltip then label the already-converted values with
 // symFmt. refresh() re-runs the builders, so a currency switch re-converts.
 const cmpHist = createCompareView({
-  canvasId: 'trend-chart', modeId: 'hist-mode', addId: 'hist-add', chipsId: 'hist-chips',
+  canvasId: 'trend-chart', rangeKey: 'hist', modeId: 'hist-mode', addId: 'hist-add', chipsId: 'hist-chips',
   defaultKey: 'Surging Sparks Booster Box',
   productLine: name => { const h = historicalData[name]; const r = fxRate(); return h ? h.price.map(v => v != null ? v * r : null) : []; },
   setMemberLine: name => {
@@ -5288,7 +5362,7 @@ function svbYScale() {
 // (directly comparable across BOX/ETB/BUNDLE), so a set line is the mean of its
 // members' SV/Booster series.
 const cmpSvb = createCompareView({
-  canvasId: 'ratio-chart', modeId: 'svb-mode', addId: 'svb-add', chipsId: 'svb-chips',
+  canvasId: 'ratio-chart', rangeKey: 'svb', modeId: 'svb-mode', addId: 'svb-add', chipsId: 'svb-chips',
   defaultKey: 'Surging Sparks Booster Box',
   productLine: svbSeries,
   setMemberLine: svbSeries,
@@ -6423,7 +6497,7 @@ function renderPortfolioValueChart() {
       // axes are dropped — the line reaches the screen edges and the exact values
       // live in the hover tooltip (the Collectr pattern). Desktop keeps them.
       scales: chartAxelessOnMobile({
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }),
+        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'portfolio'),
         y: {
           grid: { color: 'rgba(255,255,255,0.05)' },
           ticks: { color: COLOR.muted, font: { family: 'DM Mono', size: 10 }, callback: v => money(v / rate) },
@@ -7162,21 +7236,45 @@ const topOverlay = () => [...document.querySelectorAll('.modal-overlay.open')].p
 // two charts' per-chart metadata can't collide, and its click/hover handlers are
 // stripped so the enlarged chart never opens a nested overlay.
 let zoomChart = null;
+let zoomKey = null;
+// `range` names the source's chartRange key: a time-series source opens at the
+// window it shows inline, and the dialog carries its own range pills.
 const ZOOM_SOURCES = {
   scatter: { chart: () => scatterChart,      title: 'Age vs Set Value / Booster' },
-  hist:    { chart: () => cmpHist.getChart(), title: 'Price History' },
-  svb:     { chart: () => cmpSvb.getChart(),  title: 'Set Value / Booster — Trend Over Time' },
+  hist:    { chart: () => cmpHist.getChart(), title: 'Price History', range: 'hist' },
+  svb:     { chart: () => cmpSvb.getChart(),  title: 'Set Value / Booster — Trend Over Time', range: 'svb' },
 };
 function openChartZoom(key) {
   const src = ZOOM_SOURCES[key];
   const chart = src && src.chart();
   if (!chart) return;
+  zoomKey = key;
   document.getElementById('chart-zoom-title').textContent = src.title;
+  const pills = document.querySelector('.range-pills[data-range="zoom"]');
+  pills.hidden = !src.range;
+  if (src.range) { chartRange.zoom = chartRange[src.range]; syncRangePills('zoom'); }
   openOverlay('chart-zoom-modal');
+  rebuildZoomChart();
+}
+// (Re)build the enlarged clone from the source chart — on open, and on a range
+// change inside the dialog (a rebuild, not an options tweak: the zoom plugin
+// pins its 'original' limits on first use, so the window must be baked in).
+function rebuildZoomChart() {
+  const src = zoomKey && ZOOM_SOURCES[zoomKey];
+  const chart = src && src.chart();
   if (zoomChart) { zoomChart.destroy(); zoomChart = null; }
+  if (!chart) return;
   const cfg = chart.config;
+  // Copy each scale so the clone's range can't write through to the source.
+  const scales = {};
+  for (const [id, sc] of Object.entries(cfg.options.scales || {})) scales[id] = { ...sc };
+  if (src.range && scales.x) {
+    const b = rangeBounds(chartRange.zoom);
+    scales.x.min = b.min; scales.x.max = b.max;
+  }
   const options = {
     ...cfg.options,
+    scales,
     maintainAspectRatio: false,
     onClick: null, onHover: null,
     plugins: {
@@ -8612,7 +8710,7 @@ function renderDrillPriceChart(p) {
       // read values. (Only the Portfolio hero chart goes axeless on mobile — its
       // current-value tiles sit right above it.)
       scales: {
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }),
+        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'drill'),
         y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: COLOR.axis, font: { family: 'DM Mono', size: 10 }, callback: v => symFmt(v) } },
       },
     },
@@ -8642,7 +8740,7 @@ function renderDrillSvbChart(p) {
         label: ctx => ` ${ctx.parsed.y.toFixed(1)}× booster cost`,
       } } },
       scales: {
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }),
+        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'drill'),
         y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: COLOR.axis, font: { family: 'DM Mono', size: 10 }, callback: v => v + '×' } },
       },
     },
@@ -8900,6 +8998,7 @@ renderAlerts();
 updateLastUpdated();
 renderDataSourceBanner();    // honest from the first frame: this is sample data
 initSectionDescriptions();   // static markup — runs once, not on data reload
+buildRangePills();           // the 7D…All pills on every time-series chart
 document.getElementById('sv-slider').addEventListener('input', updateScenario);
 document.getElementById('price-slider').addEventListener('input', updateScenario);
 document.getElementById('scenario-reset').addEventListener('click', initScenario);
