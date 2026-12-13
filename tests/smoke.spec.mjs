@@ -136,9 +136,10 @@ test('an analytical chart expands to a full-screen, zoomable dialog', async ({ p
   // button (offered at every width) opens a larger copy with pan/zoom. Proves the
   // affordance shows, opens the dialog, renders a real (tall) canvas, that the
   // zoom plugin is registered and actually changes the view, and that it closes
-  // from the keyboard like every other overlay. Phone viewport so it also covers
-  // the ≤680 layout.
-  await page.setViewportSize({ width: 390, height: 820 });
+  // from the keyboard like every other overlay. Desktop viewport: a portrait
+  // phone gets the rotated view instead (its own test below), where pinch/pan
+  // are off.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await routeLocalLibs(page);
   await forceStaticMode(page);
   await page.goto('/');
@@ -599,4 +600,75 @@ test('a missing workbook says so instead of passing sample data off as real', as
   // And it does not scroll away — a warning you can lose is no warning.
   await page.evaluate(() => window.scrollTo(0, 400));
   await expect(banner).toBeVisible();
+});
+
+test.describe('enlarged chart on a portrait phone turns landscape', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('rotates the dialog and maps a tap to the right point', async ({ page }) => {
+    // iOS has no orientation-lock API, so a portrait phone gets the CSS-rotated
+    // dialog (headless Chromium can't lock either, so this is the path tested).
+    // Chart.js reads touches through getBoundingClientRect, which a rotation
+    // breaks — the rotatedEvents plugin remaps them, pinned here by tapping a
+    // known point and checking the tooltip picked that same point.
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await routeLocalLibs(page);
+    await forceStaticMode(page);
+    await page.goto('/');
+    await page.locator('.tab-btn[data-tab="analysis"]').click();
+    const expand = page.locator('.chart-expand-btn[data-chart="scatter"]');
+    await expand.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await expand.tap();
+    await expect(page.locator('#chart-zoom-modal')).toHaveClass(/zoom-rotated/);
+    // Laid out landscape (wider than tall) inside the rotated dialog.
+    await expect.poll(() => page.evaluate(() => {
+      const c = window.Chart.getChart('chart-zoom-canvas');
+      return c && c.width > c.height;
+    })).toBe(true);
+    // Retried until the layout settles: headless Chromium grants the native
+    // fullscreen attempt, then refuses the orientation lock, and the exit from
+    // fullscreen resizes the page a moment after open.
+    await expect(async () => {
+      const pt = await page.evaluate(() => {
+        const c = window.Chart.getChart('chart-zoom-canvas');
+        const m = c.getDatasetMeta(0).data[3];
+        const r = c.canvas.getBoundingClientRect();
+        // 90° clockwise: canvas (x, y) sits at screen (right − y, top + x).
+        return { x: r.right - m.y, y: r.top + m.x };
+      });
+      await page.touchscreen.tap(pt.x, pt.y);
+      expect(await page.evaluate(() =>
+        window.Chart.getChart('chart-zoom-canvas').tooltip.getActiveElements().map(a => `${a.datasetIndex}:${a.index}`)))
+        .toEqual(['0:3']);
+    }).toPass({ timeout: 8000 });
+    await page.locator('#chart-zoom-close').tap();
+    await expect(page.locator('#chart-zoom-modal')).not.toHaveClass(/open|zoom-rotated/);
+    expect(errors).toEqual([]);
+  });
+});
+
+test('the drill-down charts enlarge over the drill-down and return to it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await routeLocalLibs(page);
+  await forceStaticMode(page);
+  await page.goto('/');
+  await page.locator('.tab-btn[data-tab="analysis"]').click();
+  await settleFx(page);
+  await expandBoard(page);
+  await page.locator('#product-tbody tr.grp-product .row-open').first().click();
+  await expect(page.locator('#drill-modal')).toHaveClass(/open/);
+  // Every chart has an expand control — the drill-down's two included.
+  for (const key of ['drillPrice', 'drillSvb']) {
+    const btn = page.locator(`.chart-expand-btn[data-chart="${key}"]`);
+    await btn.click();
+    await expect(page.locator('#chart-zoom-modal')).toHaveClass(/open/);
+    await expect(page.locator('#chart-zoom-title')).toContainText(/price history|SV\/Booster/);
+    await expect(page.locator('.range-pills[data-range="zoom"]')).toBeVisible();
+    // Escape closes only the top overlay and focus goes back to the opener.
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#chart-zoom-modal')).not.toHaveClass(/open/);
+    await expect(page.locator('#drill-modal')).toHaveClass(/open/);
+    await expect(btn).toBeFocused();
+  }
 });

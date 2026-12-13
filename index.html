@@ -1161,6 +1161,44 @@
   .chart-zoom-foot { display: flex; align-items: center; justify-content: space-between;
     gap: 12px; flex-wrap: wrap; margin-top: 12px; }
   .chart-zoom-hint { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted); }
+  /* Drill-down chart headings carry the expand control at their right end. */
+  .modal-section-head { display: flex; align-items: flex-start; gap: 12px; }
+  .modal-section-head h3 { flex: 1; min-width: 0; }
+  /* Full-screen chart layout on a phone — shared by the CSS-rotated view (portrait,
+     .zoom-rotated: the dialog is laid out landscape, 100vh × 100vw, then turned
+     90° about its top-left corner so it exactly covers the screen) and a phone
+     that is physically landscape (short viewport). The dialog becomes a column
+     and the chart body takes whatever height the title and footer leave. */
+  /* The full-screen chart layout: the dialog fills the screen as a column and
+     the chart body takes whatever height the title and footer leave. */
+  @media (max-width: 680px) and (orientation: portrait) {
+    #chart-zoom-modal.zoom-rotated { padding: 0; }
+    #chart-zoom-modal.zoom-rotated .modal {
+      position: fixed; top: 0; left: 100vw;
+      width: 100vh; width: 100dvh; height: 100vw;
+      transform-origin: top left; transform: rotate(90deg);
+      display: flex; flex-direction: column;
+      max-width: none; max-height: none; border-radius: 0; overflow: hidden;
+      padding: 10px var(--pad-x);
+    }
+    #chart-zoom-modal.zoom-rotated .modal h2 { font-size: var(--display-xs); padding-right: 40px; }
+    #chart-zoom-modal.zoom-rotated .chart-zoom-body { flex: 1; min-height: 0; height: auto; margin-top: 6px; }
+    #chart-zoom-modal.zoom-rotated .chart-zoom-foot { margin-top: 6px; }
+    #chart-zoom-modal.zoom-rotated .range-pills { margin-bottom: 0; }
+    /* Pinch/pan are off while rotated, so there is nothing to reset. */
+    #chart-zoom-modal.zoom-rotated #chart-zoom-reset { display: none; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    #chart-zoom-modal { padding: 0; }
+    #chart-zoom-modal .modal {
+      display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh;
+      max-width: none; max-height: none; border-radius: 0; overflow: hidden; padding: 10px var(--pad-x);
+    }
+    #chart-zoom-modal .modal h2 { font-size: var(--display-xs); padding-right: 40px; }
+    #chart-zoom-modal .chart-zoom-body { flex: 1; min-height: 0; height: auto; margin-top: 6px; }
+    #chart-zoom-modal .chart-zoom-foot { margin-top: 6px; }
+    #chart-zoom-modal .range-pills { margin-bottom: 0; }
+  }
 
   /* ── News (the News tab list) — headline lists, TCG-first ── */
   .news-link { display: block; padding: 12px var(--pad-x); text-decoration: none; color: var(--text); }
@@ -2670,23 +2708,6 @@
   </div>
 </div>
 
-<!-- ═══════════ CHART ZOOM ═══════════
-     A larger, read-only copy of an analytical chart for small screens, built by
-     openChartZoom() from the source Chart.js config. Interaction is stripped
-     from the copy so it never opens a nested overlay. Direct child of <body>. -->
-<div class="modal-overlay" id="chart-zoom-modal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="chart-zoom-title" tabindex="-1">
-    <button class="modal-close" id="chart-zoom-close" type="button" aria-label="Close enlarged chart">✕</button>
-    <h2 id="chart-zoom-title">Chart</h2>
-    <div class="chart-zoom-body"><canvas id="chart-zoom-canvas"></canvas></div>
-    <div class="chart-zoom-foot">
-      <div class="range-pills" data-range="zoom" hidden></div>
-      <span class="chart-zoom-hint">Scroll or pinch to zoom · drag to pan</span>
-      <button type="button" id="chart-zoom-reset" class="pill">Reset zoom</button>
-    </div>
-  </div>
-</div>
-
 <!-- News lives entirely in its own top-level tab (#tab-news, revealed once the
      public `news` table returns rows). The logged-out demo no longer lists news
      — it teases it as an account feature in the "What a free account unlocks"
@@ -2712,14 +2733,20 @@
     <div id="drill-links" class="drill-links"></div>
 
     <div class="modal-section">
-      <h3>Price history · fair-price band</h3>
+      <div class="modal-section-head">
+        <h3>Price history · fair-price band</h3>
+        <button type="button" class="chart-expand-btn" data-chart="drillPrice" aria-label="Expand price history chart to full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+      </div>
       <!-- One range for both drill-down charts (price + SV/Booster). -->
       <div class="range-pills" data-range="drill"></div>
       <div class="drill-chart"><canvas id="drill-price-chart"></canvas></div>
     </div>
 
     <div class="modal-section">
-      <h3>Set Value / Booster over time</h3>
+      <div class="modal-section-head">
+        <h3>Set Value / Booster over time</h3>
+        <button type="button" class="chart-expand-btn" data-chart="drillSvb" aria-label="Expand SV/Booster chart to full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+      </div>
       <div class="drill-chart"><canvas id="drill-svb-chart"></canvas></div>
     </div>
 
@@ -2800,6 +2827,24 @@
     </div>
   </div>
 </div>
+
+<!-- ═══════════ CHART ZOOM ═══════════
+     A larger, read-only copy of an analytical chart for small screens, built by
+     openChartZoom() from the source Chart.js config. Interaction is stripped
+     from the copy so it never opens a nested overlay. Direct child of <body>. -->
+<div class="modal-overlay" id="chart-zoom-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="chart-zoom-title" tabindex="-1">
+    <button class="modal-close" id="chart-zoom-close" type="button" aria-label="Close enlarged chart">✕</button>
+    <h2 id="chart-zoom-title">Chart</h2>
+    <div class="chart-zoom-body"><canvas id="chart-zoom-canvas"></canvas></div>
+    <div class="chart-zoom-foot">
+      <div class="range-pills" data-range="zoom" hidden></div>
+      <span class="chart-zoom-hint">Scroll or pinch to zoom · drag to pan</span>
+      <button type="button" id="chart-zoom-reset" class="pill">Reset zoom</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- ═══════════ PRE-LOGIN DEMO PAGE (Supabase) ═══════════
      Shown to logged-out visitors when cloud sync is enabled, and the only
@@ -3370,6 +3415,7 @@
           <button class="pill" type="button" data-mode="product" aria-pressed="false">Products</button>
         </div>
         <span class="lens-chart-cap" id="board-chart-cap"></span>
+        <button type="button" class="chart-expand-btn" data-chart="lens" aria-label="Expand chart to full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
       </div>
       <div class="lens-chart-scroll">
         <div class="lens-chart-wrap" id="board-lens-wrap"><canvas id="board-lens-canvas"></canvas></div>
@@ -3517,6 +3563,7 @@
         <!-- The display-currency picker is global now — it lives in the page
              header and drives every price on the page, this tab included. -->
         <span class="panel-badge">Shown in your chosen currency</span>
+        <button type="button" class="chart-expand-btn" data-chart="portfolio" aria-label="Expand portfolio value chart to full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
       </div>
 
       <div class="portfolio-summary" id="portfolio-summary"></div>
@@ -6443,6 +6490,9 @@ function renderPortfolioValueChart() {
   const costTotalEur = Object.entries(holdings).reduce((s, [, h]) =>
     s + (Number(h.quantity) || 0) * (Number(h.costBasis) || 0), 0);
 
+  // The expand control only makes sense while there is a chart to enlarge.
+  const expandBtn = document.querySelector('.chart-expand-btn[data-chart="portfolio"]');
+  if (expandBtn) expandBtn.hidden = !valuesEur.length;
   if (!valuesEur.length) {
     wrap.style.display = 'none';
     empty.style.display = '';
@@ -7191,7 +7241,9 @@ document.getElementById('alert-type').addEventListener('change', e => {
 // keyboard user tabs invisibly through the page *behind* the overlay — measured
 // as 6/6 Tab presses landing on background controls.
 const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-let modalReturnFocus = null;
+// Per-overlay return target: overlays can stack (the enlarged chart opens over
+// the drill-down), so each remembers its own opener.
+const modalReturnFocus = new Map();
 
 // offsetParent is null for anything display:none — skips the .sb-only /
 // .admin-only controls that are present but hidden.
@@ -7204,7 +7256,7 @@ const focusablesIn = el => [...el.querySelectorAll(FOCUSABLE_SEL)].filter(n => n
 function openOverlay(id, focusSelector) {
   const overlay = document.getElementById(id);
   if (!overlay || overlay.classList.contains('open')) return;
-  modalReturnFocus = document.activeElement;
+  modalReturnFocus.set(id, document.activeElement);
   overlay.classList.add('open');
   const dialog = overlay.querySelector('.modal') || overlay;
   const target = focusSelector && overlay.querySelector(focusSelector);
@@ -7215,8 +7267,8 @@ function closeOverlay(id) {
   const overlay = document.getElementById(id);
   if (!overlay || !overlay.classList.contains('open')) return;
   overlay.classList.remove('open');
-  const back = modalReturnFocus;
-  modalReturnFocus = null;
+  const back = modalReturnFocus.get(id);
+  modalReturnFocus.delete(id);
   // Only return focus if the invoking element is still on the page and visible
   // (a board row can be re-rendered away while the drill-down is open).
   if (back && document.contains(back) && back.offsetParent !== null) back.focus();
@@ -7238,36 +7290,122 @@ const topOverlay = () => [...document.querySelectorAll('.modal-overlay.open')].p
 let zoomChart = null;
 let zoomKey = null;
 // `range` names the source's chartRange key: a time-series source opens at the
-// window it shows inline, and the dialog carries its own range pills.
+// window it shows inline, and the dialog carries its own range pills. `axes`
+// re-shows axes a source hides (the Portfolio chart is axeless on a phone).
+// Every chart on the page has an entry — a chart too small to read on a phone
+// is what the enlarged view is for.
 const ZOOM_SOURCES = {
-  scatter: { chart: () => scatterChart,      title: 'Age vs Set Value / Booster' },
-  hist:    { chart: () => cmpHist.getChart(), title: 'Price History', range: 'hist' },
-  svb:     { chart: () => cmpSvb.getChart(),  title: 'Set Value / Booster — Trend Over Time', range: 'svb' },
+  scatter:    { chart: () => scatterChart,      title: () => 'Age vs Set Value / Booster' },
+  hist:       { chart: () => cmpHist.getChart(), title: () => 'Price History', range: 'hist' },
+  svb:        { chart: () => cmpSvb.getChart(),  title: () => 'Set Value / Booster — Trend Over Time', range: 'svb' },
+  lens:       { chart: () => boardLensChart,
+                title: () => (boardLens === 'relative' ? 'Δ vs peers' : '30-day price change') +
+                             (boardChartMode === 'set' ? ' by set' : ' by product') },
+  portfolio:  { chart: () => portfolioValueChart, title: () => 'Portfolio value', range: 'portfolio', axes: true },
+  drillPrice: { chart: () => drillPriceChart,
+                title: () => `${drillProduct || 'Product'} — price history`, range: 'drill' },
+  drillSvb:   { chart: () => drillSvbChart,
+                title: () => `${drillProduct || 'Product'} — SV/Booster`, range: 'drill' },
 };
+
+// ── Landscape on a phone ──
+// A chart squeezed into a portrait phone is unreadable, so on a narrow portrait
+// screen the enlarged view turns landscape until it closes. Two routes:
+//  • Native (Android Chrome, installed PWAs): fullscreen the overlay and lock the
+//    screen orientation — the real thing, all gestures intact.
+//  • Fallback (iOS Safari has no orientation-lock API): the `.zoom-rotated` class
+//    rotates the dialog 90° in CSS. Scoped by a portrait media query, so turning
+//    the phone physically lands in an ordinary landscape layout. Chart.js maps
+//    touches through getBoundingClientRect (which a rotation breaks), so the
+//    rotatedEvents plugin remaps them, and pinch/pan stay off while rotated —
+//    Hammer would read them on the wrong axes. Range pills still zoom in time.
+const ZOOM_PORTRAIT_MQ = matchMedia('(max-width: 680px) and (orientation: portrait)');
+let zoomNativeLandscape = false;
+const zoomRotated = () =>
+  ZOOM_PORTRAIT_MQ.matches && document.getElementById('chart-zoom-modal').classList.contains('zoom-rotated');
+const rotatedEvents = {
+  id: 'rotatedEvents',
+  beforeEvent(chart, args) {
+    if (!zoomRotated()) return;
+    const e = args.event, n = e.native;
+    if (!n) return;
+    const t = (n.touches && n.touches[0]) || (n.changedTouches && n.changedTouches[0]) || n;
+    if (t.clientX == null) return;
+    // The canvas is turned 90° clockwise: screen-down is canvas-right, and
+    // screen-left is canvas-down.
+    const r = chart.canvas.getBoundingClientRect();
+    e.x = t.clientY - r.top;
+    e.y = r.right - t.clientX;
+    const a = chart.chartArea;
+    args.inChartArea = e.x >= a.left && e.x <= a.right && e.y >= a.top && e.y <= a.bottom;
+  },
+};
+function enterZoomLandscape(overlay) {
+  if (!ZOOM_PORTRAIT_MQ.matches) return;
+  // Rotate first so the chart is built landscape; the native route, if it
+  // succeeds, drops the rotation once the screen has turned.
+  overlay.classList.add('zoom-rotated');
+  const lock = screen.orientation && screen.orientation.lock;
+  if (!overlay.requestFullscreen || !lock) return;
+  overlay.requestFullscreen({ navigationUI: 'hide' })
+    .then(() => screen.orientation.lock('landscape'))
+    .then(() => {
+      zoomNativeLandscape = true;
+      overlay.classList.remove('zoom-rotated');
+      rebuildZoomChart();   // gestures back on
+    })
+    .catch(() => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
+}
+function exitZoomLandscape(overlay) {
+  overlay.classList.remove('zoom-rotated');
+  if (zoomNativeLandscape) {
+    zoomNativeLandscape = false;
+    try { screen.orientation.unlock(); } catch {}
+  }
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+// Leaving native fullscreen (the Android back gesture) closes the view with it.
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && zoomNativeLandscape) closeChartZoom();
+});
+// Turning the phone while the view is open flips between the rotated and the
+// plain layout — rebuild so pinch/pan follow.
+ZOOM_PORTRAIT_MQ.addEventListener('change', () => { if (zoomChart) rebuildZoomChart(); });
+
 function openChartZoom(key) {
   const src = ZOOM_SOURCES[key];
   const chart = src && src.chart();
   if (!chart) return;
   zoomKey = key;
-  document.getElementById('chart-zoom-title').textContent = src.title;
+  document.getElementById('chart-zoom-title').textContent = src.title();
   const pills = document.querySelector('.range-pills[data-range="zoom"]');
   pills.hidden = !src.range;
   if (src.range) { chartRange.zoom = chartRange[src.range]; syncRangePills('zoom'); }
+  const overlay = document.getElementById('chart-zoom-modal');
   openOverlay('chart-zoom-modal');
+  enterZoomLandscape(overlay);
   rebuildZoomChart();
 }
-// (Re)build the enlarged clone from the source chart — on open, and on a range
-// change inside the dialog (a rebuild, not an options tweak: the zoom plugin
-// pins its 'original' limits on first use, so the window must be baked in).
+// (Re)build the enlarged clone from the source chart — on open, on a range
+// change inside the dialog, and on a rotation (a rebuild, not an options tweak:
+// the zoom plugin pins its 'original' limits on first use, so the window must be
+// baked in).
 function rebuildZoomChart() {
   const src = zoomKey && ZOOM_SOURCES[zoomKey];
   const chart = src && src.chart();
   if (zoomChart) { zoomChart.destroy(); zoomChart = null; }
   if (!chart) return;
   const cfg = chart.config;
+  const rotated = zoomRotated();
+  document.querySelector('#chart-zoom-modal .chart-zoom-hint').textContent = rotated
+    ? 'Tap the chart to read a value'
+    : 'Scroll or pinch to zoom · drag to pan';
   // Copy each scale so the clone's range can't write through to the source.
   const scales = {};
-  for (const [id, sc] of Object.entries(cfg.options.scales || {})) scales[id] = { ...sc };
+  for (const [id, sc] of Object.entries(cfg.options.scales || {})) {
+    scales[id] = { ...sc };
+    if (src.axes) delete scales[id].display;
+  }
   if (src.range && scales.x) {
     const b = rangeBounds(chartRange.zoom);
     scales.x.min = b.min; scales.x.max = b.max;
@@ -7275,13 +7413,14 @@ function rebuildZoomChart() {
   const options = {
     ...cfg.options,
     scales,
+    responsive: true,
     maintainAspectRatio: false,
     onClick: null, onHover: null,
     plugins: {
       ...cfg.options.plugins,
       zoom: {
-        zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: 'xy' },
-        pan:  { enabled: true, mode: 'xy' },
+        zoom: { wheel: { enabled: !rotated }, pinch: { enabled: !rotated }, mode: 'xy' },
+        pan:  { enabled: !rotated, mode: 'xy' },
         // Never let a pan/zoom expose axis space beyond the data — these charts
         // hold no negative prices/values, and empty margin (or a negative axis)
         // just reads as confusing. Both axes are pinned to their original extent,
@@ -7297,10 +7436,13 @@ function rebuildZoomChart() {
     type: cfg.type,
     data: { labels: cfg.data.labels, datasets: cfg.data.datasets.map(d => ({ ...d })) },
     options,
+    plugins: [rotatedEvents],
   });
 }
 function closeChartZoom() {
   if (zoomChart) { zoomChart.destroy(); zoomChart = null; }
+  zoomKey = null;
+  exitZoomLandscape(document.getElementById('chart-zoom-modal'));
   closeOverlay('chart-zoom-modal');
 }
 document.querySelectorAll('.chart-expand-btn').forEach(btn => {

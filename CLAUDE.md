@@ -346,13 +346,18 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   `padding`/`max-height` live in CSS (`#portfolio-value-chart-wrap` /
   `#portfolio-value-chart`), not inline styles, so the media query can override
   them.
-- **Charts expand to a full-screen, zoomable dialog.** The dense §03 scatter and
-  the §05/§07 comparison charts are hard to read inline (worst on a phone), so
-  each panel header carries a `.chart-expand-btn` (the `#i-expand` sprite),
-  offered at **every** width — the enlarged view is useful on desktop too.
-  `openChartZoom(key)` (`ZOOM_SOURCES` maps `scatter`/`hist`/`svb` → the live
-  Chart.js instance — `scatterChart` directly, the compare views via the
+- **Every chart expands to a full-screen, zoomable dialog.** Charts are hard to
+  read inline (worst on a phone), so **every** Chart.js chart carries a
+  `.chart-expand-btn` (the `#i-expand` sprite), offered at every width — the
+  §02 scatter, §03/§04 comparison charts, the board-lens bar chart, the Portfolio
+  value chart (hidden while there is no chart) and both drill-down charts (in a
+  `.modal-section-head` beside the heading). A new chart adds a button and a
+  `ZOOM_SOURCES` entry. `openChartZoom(key)` (`ZOOM_SOURCES` maps each key → a
+  getter for the live Chart.js instance, a `title()`, an optional `range` key
+  and `axes:true` to re-show axes a source hides — the axeless phone Portfolio
+  chart; the compare views come via the
   `getChart()` on `createCompareView`'s return) builds a clone into
+`getChart()` on `createCompareView`'s return) builds a clone into
   `#chart-zoom-modal`: same `type`, the labels reused and each dataset
   shallow-copied (so the two charts' per-chart `_meta` can't collide, while the
   read-only data arrays are shared), `maintainAspectRatio:false` so it fills the
@@ -378,6 +383,29 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   serves both libs from `node_modules` and asserts their versions match the CDN
   tags (like Chart.js/xlsx). The service worker caches them for free (cdnjs is
   already a `CACHEABLE_HOST`).
+  **Overlays stack:** the enlarged view opens *over* the drill-down, so
+  `#chart-zoom-modal` sits **after** `#drill-modal` in the DOM (equal z-index →
+  DOM order paints it on top, and `topOverlay()` picks the last open one for
+  Escape/the focus trap), and `openOverlay()` keeps the return-focus target **per
+  overlay** (`modalReturnFocus` is a Map) so closing the top one returns to its
+  own opener while the drill-down stays open.
+  **Landscape on a phone.** On a narrow portrait screen
+  (`ZOOM_PORTRAIT_MQ`) `enterZoomLandscape()` turns the enlarged view landscape
+  until it closes. It adds `.zoom-rotated` first (CSS lays the dialog out
+  100vh × 100vw and rotates it 90° about its top-left corner — the only route on
+  iOS, which has no orientation-lock API), then tries the native route —
+  `requestFullscreen()` + `screen.orientation.lock('landscape')` (Android/PWA) —
+  and drops the rotation if that succeeds; `exitZoomLandscape()` undoes either,
+  and leaving native fullscreen (back gesture) closes the view. The rotation is
+  scoped by a portrait media query, so a phone turned physically gets the plain
+  full-screen landscape layout (`max-height:500px` landscape block) instead, and
+  the clone is rebuilt on that media change. Chart.js maps touches through
+  `getBoundingClientRect()`, which a rotation breaks, so the clone carries the
+  **`rotatedEvents`** plugin (a `beforeEvent` remap: canvas x = clientY − top,
+  y = right − clientX); Hammer's pinch/pan would read the wrong axes, so they are
+  **off while rotated** (the range pills still zoom in time, and the hint/Reset
+  adapt). `tests/smoke.spec.mjs` pins the rotation, a tap landing on the right
+  point, and the drill-down nested open/close/focus-return.
 - **Headings and landmarks.** `.section-eyebrow` is an `<h2>`, `.panel-title` an
   `<h3>`, and the panes sit inside one `<main>`. The classes still carry the
   whole look (they reset the UA `font-weight`/`margin`), so keep using the class
