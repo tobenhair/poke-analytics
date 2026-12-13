@@ -328,6 +328,18 @@ so no user data (encrypted or not) should live on it.
   `supabase/migrate-xlsx.mjs`, passes `npm run validate`; Summary sheet also
   carries CM ID / Exp ID / Promo IDs / Price Locked / Cardmarket URL). Kept beside
   the dump for convenience.
+- **Retention — 30 days.** The workflow's last step deletes every
+  `backups/<date>/` folder dated more than 30 days ago, so the bucket holds ~4–5
+  weekly backups instead of growing forever. It runs only after that run's
+  upload succeeded and **always keeps the newest 4 folders** whatever their age
+  (a stalled schedule can't lead to an empty bucket); the folder selection is
+  `scripts/prune-backups.mjs` (unit-tested), which ignores anything that isn't a
+  `YYYY-MM-DD` folder and never touches anything outside `backups/` (so
+  `restore/` stays yours to clean up). Tune it with `BACKUP_RETENTION_DAYS` /
+  `BACKUP_MIN_KEEP` in the step's `env`. **The bucket API key needs delete
+  permission** (R2: *Object Read & Write*) — a read/write-only key makes the step
+  fail after the backup itself has already been uploaded. To keep a particular
+  backup longer, copy it out of `backups/` (e.g. to `archive/`).
 
 **One-time bucket setup.** Create a **private** bucket at any S3-compatible
 provider — **Cloudflare R2 is recommended** (free 10 GB, no egress fees;

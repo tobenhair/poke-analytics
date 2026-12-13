@@ -212,10 +212,13 @@ scripts/export-backup.mjs      Service-role backup: a re-importable .xlsx of
                          products+snapshots, plus (--full-json) a complete
                          all-tables, all-users .json dump of the whole database
 .github/workflows/backup.yml   Weekly + on-demand backup → a private off-site
-                         bucket (.xlsx + gpg-encrypted full-DB .json; never GitHub)
+                         bucket (.xlsx + gpg-encrypted full-DB .json; never GitHub);
+                         deletes backups older than 30 days (keeps the newest 4)
+scripts/prune-backups.mjs      Picks which backup folders are past retention
 tests/unit/metrics.test.mjs    Unit tests for every derived number in metrics.js
 tests/unit/repo-invariants.test.mjs  Checks facts that must agree across files
 tests/unit/export-backup.test.mjs  Unit tests for the backup workbook writer
+tests/unit/prune-backups.test.mjs  Unit tests for the backup retention rule
 tests/smoke.spec.mjs     Playwright test: page loads and every tab renders
 tests/signed-in.spec.mjs Playwright test: the cloud/login surface, driven
 tests/fake-supabase-sdk.js     against an in-memory Supabase stand-in
