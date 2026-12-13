@@ -328,6 +328,18 @@ so no user data (encrypted or not) should live on it.
   `supabase/migrate-xlsx.mjs`, passes `npm run validate`; Summary sheet also
   carries CM ID / Exp ID / Promo IDs / Price Locked / Cardmarket URL). Kept beside
   the dump for convenience.
+- **Retention — 30 days.** The workflow's last step deletes every
+  `backups/<date>/` folder dated more than 30 days ago, so the bucket holds ~4–5
+  weekly backups instead of growing forever. It runs only after that run's
+  upload succeeded and **always keeps the newest 4 folders** whatever their age
+  (a stalled schedule can't lead to an empty bucket); the folder selection is
+  `scripts/prune-backups.mjs` (unit-tested), which ignores anything that isn't a
+  `YYYY-MM-DD` folder and never touches anything outside `backups/` (so
+  `restore/` stays yours to clean up). Tune it with `BACKUP_RETENTION_DAYS` /
+  `BACKUP_MIN_KEEP` in the step's `env`. **The bucket API key needs delete
+  permission** (R2: *Object Read & Write*) — a read/write-only key makes the step
+  fail after the backup itself has already been uploaded. To keep a particular
+  backup longer, copy it out of `backups/` (e.g. to `archive/`).
 
 **One-time bucket setup.** Create a **private** bucket at any S3-compatible
 provider — **Cloudflare R2 is recommended** (free 10 GB, no egress fees;
@@ -491,6 +503,24 @@ UUID step, not the email jobs or dashboard-only Auth config.
 > operator step to fully close this out is a **rehearsed restore** (the walkthrough
 > above, run once, with the steps corrected from what actually happened and the
 > date recorded). Managed PITR (3) is an optional paid upgrade, not required.
+
+### One-off: purge the pre-daily manual history
+
+Until 2026-08-01 snapshots were entered by hand (monthly, partly backfilled);
+since then `cardmarket-daily` writes one row per product per day.
+`supabase/purge-pre-daily.sql` removes the manual rows so the history is the
+automated series only. **Take a backup first** (run the *Database backup*
+workflow), then in the SQL editor run **STEP 1** (read-only preview: how many
+rows go, and which products have *no* daily data), then **STEP 2** (one
+transaction; prints what it deleted and how many pre-cutoff rows remain).
+A product with no snapshot on or after the cutoff keeps its old rows by default
+(deleting them would leave it without a price and drop it off the board); a
+commented stricter variant at the end deletes those too. Afterwards every chart
+starts at August 2026 and the "since first snapshot" / "vs tracked peak" /
+data-maturity readings are re-based to the daily history; fair prices (latest
+snapshot only) don't move. The offline `pokemon_data.xlsx` fallback is left
+as-is — its rows all predate the cutoff, and the workbook contract needs at
+least one row per product.
 
 ## Optional: automated Cardmarket ingestion
 

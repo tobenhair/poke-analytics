@@ -14,6 +14,9 @@ name: Database backup
 #   • pokemon_data-backup-<date>.xlsx — the re-importable tracked products +
 #     snapshots (already-public shared data; kept beside the dump for convenience).
 #
+# Retention: the last step deletes backups/<date>/ folders older than 30 days
+# (always keeping the newest 4) — see scripts/prune-backups.mjs.
+#
 # This is an INTERIM, free-tier posture (see SUPABASE.md → Backup & restore): it
 # adds an independent, private, encrypted off-site copy, but still has no
 # point-in-time recovery and a manual restore. A commercial build should add
@@ -109,3 +112,34 @@ jobs:
           aws s3 cp "pokemon_data-backup-$date_dir.xlsx"     "$dest" --endpoint-url "$BACKUP_S3_ENDPOINT"
           echo "Uploaded to $dest :"
           aws s3 ls "$dest" --endpoint-url "$BACKUP_S3_ENDPOINT"
+
+      # Retention: delete backups/<date>/ folders older than BACKUP_RETENTION_DAYS
+      # (30). Runs only after this run's upload succeeded, and always keeps the
+      # newest BACKUP_MIN_KEEP (4) folders whatever their age — if the schedule
+      # stops for a while, the next run can never wipe every backup. Which folders
+      # go is decided by scripts/prune-backups.mjs (unit-tested); folder names that
+      # aren't YYYY-MM-DD are never touched, and nothing outside backups/ is.
+      # The bucket API key needs delete permission (R2: "Object Read & Write").
+      - name: Prune backups older than 30 days
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION }}
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_RETENTION_DAYS: 30
+          BACKUP_MIN_KEEP: 4
+        run: |
+          set -euo pipefail
+          : "${AWS_DEFAULT_REGION:=auto}"   # R2 uses 'auto'
+          s3() { aws s3 "$@" --endpoint-url "$BACKUP_S3_ENDPOINT"; }
+          expired="$(s3 ls "s3://$BACKUP_S3_BUCKET/backups/" \
+                     | node scripts/prune-backups.mjs --days "$BACKUP_RETENTION_DAYS" --min-keep "$BACKUP_MIN_KEEP")"
+          if [ -z "$expired" ]; then
+            echo "Nothing older than $BACKUP_RETENTION_DAYS days to prune."
+            exit 0
+          fi
+          while IFS= read -r dir; do
+            echo "Deleting backups/$dir/"
+            s3 rm "s3://$BACKUP_S3_BUCKET/backups/$dir/" --recursive
+          done <<< "$expired"

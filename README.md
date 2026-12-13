@@ -13,7 +13,7 @@ A single-page dashboard for tracking sealed trading-card **product** (Booster Bo
 - **Ranks every product** by an age-weighted value score so newer and older releases can be compared fairly.
 - **Faceted filters with live counts** — combine **Type**, **Era**, **Set** and **price / age** ranges (behind *More filters*); every facet shows how many products match, and the board leads with the **top 12** with a *show all* to expand the full Era → Set → Product tree. **Save a filter combo** as a named view to jump back to it.
 - **Surfaces buy signals** when a product's price drops while its set value holds steady — a possible mispricing.
-- **Charts price history, set-value-per-booster trends, and age-vs-value** across all tracked products, comparing either products or whole sets.
+- **Charts price history, set-value-per-booster trends, and age-vs-value** across all tracked products, comparing either products or whole sets. Every time-series chart has **7D · 30D · 6M · 1Y · All** range buttons.
 - **Scenario explorer** — open any product's drill-down and drag the set-value and price sliders to see how its score would move.
 - **Pick your currency** — a picker in the header shows every price on the dashboard (board, charts, drill-down, portfolio) in €, $, £ or kr, using one live exchange rate. It's display-only: the underlying data stays in euros, so the value rankings don't move when you switch. If the rate can't be fetched the page stays in € and says so.
 - **Installable (PWA)** — add it to your phone's home screen or your desktop and launch it like an app: its own icon, no browser chrome, and an offline shell so it still opens (with the last-loaded data) when you have no signal. On Chromium browsers an **Install app** button appears in the header when it's installable; on iOS use Share → *Add to Home Screen*.
@@ -107,7 +107,7 @@ Two are always visible; two appear only with cloud sync enabled and signed in.
 | Tab | Shown | Purpose |
 | --- | --- | --- |
 | **Welcome** | always | A landing map: where each tab is, and the two shared explanations. |
-| **Analysis** | always | The decision view — one **board** with a **Value / Relative / Momentum** lens toggle, **grouped Era → Set → Product** (collapsible; opens as an era overview with per-era/-set averages, expand down to the ranked products) with fair price and verdict, KPIs, price/value charts, and buy signals. The lens swaps the ranking and columns without leaving the panel: **Value** (the headline board), **Relative** (SV/Booster vs the expected-for-age line), **Momentum** (recent price action + drawdown). The Relative and Momentum lenses add a **set-vs-product comparison chart** — a diverging bar chart that rolls the metric up so you can compare whole releases at a glance. Click any product (the board, the top picks, or the age-vs-value scatter) to open its drill-down, which carries the full detail plus a what-if scenario sandbox. The denser charts (scatter, price-history and SV/Booster trend) carry an expand button — at any width — that opens a full-screen view you can pinch/scroll to zoom and drag to pan (with a Reset control). |
+| **Analysis** | always | The decision view — one **board** with a **Value / Relative / Momentum** lens toggle, **grouped Era → Set → Product** (collapsible; opens as an era overview with per-era/-set averages, expand down to the ranked products) with fair price and verdict, KPIs, price/value charts, and buy signals. The lens swaps the ranking and columns without leaving the panel: **Value** (the headline board), **Relative** (SV/Booster vs the expected-for-age line), **Momentum** (recent price action + drawdown). The Relative and Momentum lenses add a **set-vs-product comparison chart** — a diverging bar chart that rolls the metric up so you can compare whole releases at a glance. Click any product (the board, the top picks, or the age-vs-value scatter) to open its drill-down, which carries the full detail plus a what-if scenario sandbox. Every chart carries an expand button — at any width — that opens a full-screen view you can pinch/scroll to zoom and drag to pan (with a Reset control). On a phone held upright the enlarged chart turns to landscape until you close it. |
 | **Portfolio** | signed in | Your private holdings and price alerts — unrealised P&L, realised P&L, a full buy/sell transaction log (CSV export), concentration balancer, value over time. |
 | **Data Entry** | admin only | The monthly update view — enter the latest prices and set values, add products, edit Cardmarket URLs and product ids (the "CM ID" that drives automated ingestion), review thin-liquidity flags and **lock** a manual price on products whose automated price is unreliable, export the updated workbook, and **download a full JSON backup** of the cloud database. |
 | **News** | everyone (cloud) | An opt-in headline feed — Pokémon TCG (priority), TCG investing, and Pokémon-business/owner-company results. It has its own **News** tab (between Welcome and Analysis), shown once the feed has items; headlines link out to the source. The logged-out demo doesn't list news — it teases News as one of the "What a free account unlocks" tiles. Server-fetched (browsers can't read RSS cross-origin). Setup in `SUPABASE.md`. |
@@ -212,10 +212,13 @@ scripts/export-backup.mjs      Service-role backup: a re-importable .xlsx of
                          products+snapshots, plus (--full-json) a complete
                          all-tables, all-users .json dump of the whole database
 .github/workflows/backup.yml   Weekly + on-demand backup → a private off-site
-                         bucket (.xlsx + gpg-encrypted full-DB .json; never GitHub)
+                         bucket (.xlsx + gpg-encrypted full-DB .json; never GitHub);
+                         deletes backups older than 30 days (keeps the newest 4)
+scripts/prune-backups.mjs      Picks which backup folders are past retention
 tests/unit/metrics.test.mjs    Unit tests for every derived number in metrics.js
 tests/unit/repo-invariants.test.mjs  Checks facts that must agree across files
 tests/unit/export-backup.test.mjs  Unit tests for the backup workbook writer
+tests/unit/prune-backups.test.mjs  Unit tests for the backup retention rule
 tests/smoke.spec.mjs     Playwright test: page loads and every tab renders
 tests/signed-in.spec.mjs Playwright test: the cloud/login surface, driven
 tests/fake-supabase-sdk.js     against an in-memory Supabase stand-in

@@ -296,6 +296,22 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   options + datasets, so the time axis comes along for free). The scatter (§02, x
   = age) and the board-lens bar chart are not time series and are untouched. This
   relies on **`histDates` being chronological** (see the data-model note below).
+- **Every time-series chart carries 7D · 30D · 6M · 1Y · All range pills.**
+  A `.range-pills[data-range=<key>]` container (filled by `buildRangePills()` in
+  `INIT`; one delegated click listener) sits above each: §03 (`hist`), §04
+  (`svb`), the Portfolio value chart (`portfolio`), one group in the drill-down
+  driving **both** its charts (`drill`), and the enlarged view (`zoom`). The
+  window is session state in `chartRange[key]` (days, 0 = All) and is applied as
+  the x-axis `min`/`max` by `timeXScale(ticksStyle, rangeKey)` — the data is
+  untouched, and Chart.js sizes the y-axis from only the points inside the x
+  bounds, so a short window rescales. `rangeBounds()` anchors on the latest
+  snapshot and clamps to the first, so a range longer than the history equals
+  All. A pill click updates the live chart in place (`setChartRange()` →
+  `RANGE_TARGETS`); re-renders read the state. The enlarged view opens at the
+  source's window (`ZOOM_SOURCES[k].range`) and a range change there
+  **rebuilds** the clone (`rebuildZoomChart()`) rather than tweaking options —
+  the zoom plugin pins its `'original'` limits on first use. A new time-series
+  chart should pass a range key to `timeXScale` and add a container.
 - **On a phone the Portfolio value chart drops its axes (Collectr pattern) but
   stays inside its card — drill-down charts keep their axes.** Below 680px only
   the **Portfolio value chart** loses its axis labels: it's the hero "what's my
@@ -330,13 +346,18 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   `padding`/`max-height` live in CSS (`#portfolio-value-chart-wrap` /
   `#portfolio-value-chart`), not inline styles, so the media query can override
   them.
-- **Charts expand to a full-screen, zoomable dialog.** The dense §03 scatter and
-  the §05/§07 comparison charts are hard to read inline (worst on a phone), so
-  each panel header carries a `.chart-expand-btn` (the `#i-expand` sprite),
-  offered at **every** width — the enlarged view is useful on desktop too.
-  `openChartZoom(key)` (`ZOOM_SOURCES` maps `scatter`/`hist`/`svb` → the live
-  Chart.js instance — `scatterChart` directly, the compare views via the
+- **Every chart expands to a full-screen, zoomable dialog.** Charts are hard to
+  read inline (worst on a phone), so **every** Chart.js chart carries a
+  `.chart-expand-btn` (the `#i-expand` sprite), offered at every width — the
+  §02 scatter, §03/§04 comparison charts, the board-lens bar chart, the Portfolio
+  value chart (hidden while there is no chart) and both drill-down charts (in a
+  `.modal-section-head` beside the heading). A new chart adds a button and a
+  `ZOOM_SOURCES` entry. `openChartZoom(key)` (`ZOOM_SOURCES` maps each key → a
+  getter for the live Chart.js instance, a `title()`, an optional `range` key
+  and `axes:true` to re-show axes a source hides — the axeless phone Portfolio
+  chart; the compare views come via the
   `getChart()` on `createCompareView`'s return) builds a clone into
+`getChart()` on `createCompareView`'s return) builds a clone into
   `#chart-zoom-modal`: same `type`, the labels reused and each dataset
   shallow-copied (so the two charts' per-chart `_meta` can't collide, while the
   read-only data arrays are shared), `maintainAspectRatio:false` so it fills the
@@ -362,6 +383,29 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   serves both libs from `node_modules` and asserts their versions match the CDN
   tags (like Chart.js/xlsx). The service worker caches them for free (cdnjs is
   already a `CACHEABLE_HOST`).
+  **Overlays stack:** the enlarged view opens *over* the drill-down, so
+  `#chart-zoom-modal` sits **after** `#drill-modal` in the DOM (equal z-index →
+  DOM order paints it on top, and `topOverlay()` picks the last open one for
+  Escape/the focus trap), and `openOverlay()` keeps the return-focus target **per
+  overlay** (`modalReturnFocus` is a Map) so closing the top one returns to its
+  own opener while the drill-down stays open.
+  **Landscape on a phone.** On a narrow portrait screen
+  (`ZOOM_PORTRAIT_MQ`) `enterZoomLandscape()` turns the enlarged view landscape
+  until it closes. It adds `.zoom-rotated` first (CSS lays the dialog out
+  100vh × 100vw and rotates it 90° about its top-left corner — the only route on
+  iOS, which has no orientation-lock API), then tries the native route —
+  `requestFullscreen()` + `screen.orientation.lock('landscape')` (Android/PWA) —
+  and keeps the class either way — the rotation CSS is scoped to a portrait viewport, so it lifts itself only once the screen has *actually* turned (a `lock()` that resolves without rotating, as headless Chromium's does, keeps the fallback); `exitZoomLandscape()` undoes either,
+  and leaving native fullscreen (back gesture) closes the view. The rotation is
+  scoped by a portrait media query, so a phone turned physically gets the plain
+  full-screen landscape layout (`max-height:500px` landscape block) instead, and
+  the clone is rebuilt on that media change. Chart.js maps touches through
+  `getBoundingClientRect()`, which a rotation breaks, so the clone carries the
+  **`rotatedEvents`** plugin (a `beforeEvent` remap: canvas x = clientY − top,
+  y = right − clientX); Hammer's pinch/pan would read the wrong axes, so they are
+  **off while rotated** (the range pills still zoom in time, and the hint/Reset
+  adapt). `tests/smoke.spec.mjs` pins the rotation, a tap landing on the right
+  point, and the drill-down nested open/close/focus-return.
 - **Headings and landmarks.** `.section-eyebrow` is an `<h2>`, `.panel-title` an
   `<h3>`, and the panes sit inside one `<main>`. The classes still carry the
   whole look (they reset the UA `font-weight`/`margin`), so keep using the class
@@ -1027,9 +1071,9 @@ Markup, styles, and logic share one file, and the JS builds DOM from string temp
 
 ## Workflow / deployment
 
-Static hosting — deploy by committing `index.html` and `pokemon_data.xlsx`. The intended monthly loop (see README): open the dashboard → enter the month's prices and set values in **Data Entry** → **Export updated .xlsx** → replace `pokemon_data.xlsx` in the repo and commit. That manual loop still works, but in Supabase mode the **Cardmarket ingestion** writes the daily snapshot automatically — three Supabase **Edge Functions**: `cardmarket-daily` (the snapshot, scheduled by `pg_cron`), `cardmarket-resolve-ids` (auto-fill each product's CM ID / Exp ID, **Resolve ids** button) and `cardmarket-catalog-refresh` (the on-demand set-card-list cache, **Sync catalog** button). No GitHub Action; see `SUPABASE.md`. A per-product price-lock keeps anything you'd rather set by hand.
+Static hosting — deploy by committing `index.html` and `pokemon_data.xlsx`. The intended monthly loop (see README): open the dashboard → enter the month's prices and set values in **Data Entry** → **Export updated .xlsx** → replace `pokemon_data.xlsx` in the repo and commit. That manual loop still works, but in Supabase mode the **Cardmarket ingestion** writes the daily snapshot automatically — three Supabase **Edge Functions**: `cardmarket-daily` (the snapshot, scheduled by `pg_cron`), `cardmarket-resolve-ids` (auto-fill each product's CM ID / Exp ID, **Resolve ids** button) and `cardmarket-catalog-refresh` (the on-demand set-card-list cache, **Sync catalog** button). No GitHub Action; see `SUPABASE.md`. A per-product price-lock keeps anything you'd rather set by hand. The pre-August-2026 manual snapshot history is removed from Supabase by the one-off `supabase/purge-pre-daily.sql` (preview → transactional delete; products with no daily data are spared by default) — so the cloud series starts 2026-08-01, while the offline workbook fallback keeps its monthly rows (all pre-cutoff; it can't be emptied without breaking the workbook contract). The mixed-cadence code paths (date-windowed momentum, the real time axis) stay: the workbook and any spared product still carry them.
 
-**Backups — an INTERIM free-tier solution (a commercial build must move to paid PITR + proper DR; see `SUPABASE.md` → Backup & restore and `ROADMAP.md` → Later). Supabase's managed PITR is paid, so the free-tier strategy is two things you own.** (1) **In-tool full backup** — the admin-only **⬇ Download backup** button in Data Entry (`downloadFullBackup()`, wired beside Save to cloud / Resolve ids / Sync catalog) reads every table the admin's session may read and downloads one timestamped `sealed-analytics-backup-<date>.json`. It is **bounded by RLS by design**: it captures the shared `products`/`snapshots`, public `news`, the admin's own `client_errors`/`cardmarket_excluded_singles`, and the admin's **own** portfolio (`user_settings`/`holdings`/`alerts`/`sales`/`purchases`) — **not** other users' private rows (per-user RLS blocks even the admin) nor the service-role-only `cardmarket_expansion_singles` cache (regenerable via Sync catalog); the file's `meta.note` records both exclusions. (2) **Weekly Action** — `scripts/export-backup.mjs` (service-role; pure `buildWorkbook()`/`buildFullDump()`, unit-tested in `tests/unit/export-backup.test.mjs`) run by `.github/workflows/backup.yml`, which uploads **two** artifacts: the re-importable tracked-data `.xlsx` (inverse of `supabase/migrate-xlsx.mjs`) **and**, via `--full-json`, a **complete whole-database `.json` dump — every table, every user's rows, including the per-user portfolios and the `cardmarket_*` caches** (the service-role key bypasses RLS, so this is the true full-DB backup the in-app button can't produce, and the one that scales as users grow). **The repo is PUBLIC, so the Action uploads NOTHING to a GitHub artifact — both files go to a private, off-site, S3-compatible bucket (Cloudflare R2 recommended) via `aws s3 cp --endpoint-url`. The dump is additionally gpg-AES-256-encrypted before upload (`.json.gpg`, `BACKUP_PASSPHRASE` secret) as defense-in-depth; the workflow fails before writing any dump if the passphrase or bucket secrets are unset.** Restore (download from the bucket → decrypt) + the admin-UUID-first ordering gotcha are in `SUPABASE.md` → *Backup & restore*. `tests/signed-in.spec.mjs` pins the in-tool backup (admin clicks → JSON download → the 10 table keys + RLS-caveat meta).
+**Backups — an INTERIM free-tier solution (a commercial build must move to paid PITR + proper DR; see `SUPABASE.md` → Backup & restore and `ROADMAP.md` → Later). Supabase's managed PITR is paid, so the free-tier strategy is two things you own.** (1) **In-tool full backup** — the admin-only **⬇ Download backup** button in Data Entry (`downloadFullBackup()`, wired beside Save to cloud / Resolve ids / Sync catalog) reads every table the admin's session may read and downloads one timestamped `sealed-analytics-backup-<date>.json`. It is **bounded by RLS by design**: it captures the shared `products`/`snapshots`, public `news`, the admin's own `client_errors`/`cardmarket_excluded_singles`, and the admin's **own** portfolio (`user_settings`/`holdings`/`alerts`/`sales`/`purchases`) — **not** other users' private rows (per-user RLS blocks even the admin) nor the service-role-only `cardmarket_expansion_singles` cache (regenerable via Sync catalog); the file's `meta.note` records both exclusions. (2) **Weekly Action** — `scripts/export-backup.mjs` (service-role; pure `buildWorkbook()`/`buildFullDump()`, unit-tested in `tests/unit/export-backup.test.mjs`) run by `.github/workflows/backup.yml`, which uploads **two** artifacts: the re-importable tracked-data `.xlsx` (inverse of `supabase/migrate-xlsx.mjs`) **and**, via `--full-json`, a **complete whole-database `.json` dump — every table, every user's rows, including the per-user portfolios and the `cardmarket_*` caches** (the service-role key bypasses RLS, so this is the true full-DB backup the in-app button can't produce, and the one that scales as users grow). **The repo is PUBLIC, so the Action uploads NOTHING to a GitHub artifact — both files go to a private, off-site, S3-compatible bucket (Cloudflare R2 recommended) via `aws s3 cp --endpoint-url`. **Retention:** the workflow's last step deletes `backups/<date>/` folders older than 30 days (always keeping the newest 4), selected by the pure, unit-tested `expiredBackupDirs()` in `scripts/prune-backups.mjs` (`tests/unit/prune-backups.test.mjs`) — it only runs after a successful upload and never touches non-date folders or anything outside `backups/`. The dump is additionally gpg-AES-256-encrypted before upload (`.json.gpg`, `BACKUP_PASSPHRASE` secret) as defense-in-depth; the workflow fails before writing any dump if the passphrase or bucket secrets are unset.** Restore (download from the bucket → decrypt) + the admin-UUID-first ordering gotcha are in `SUPABASE.md` → *Backup & restore*. `tests/signed-in.spec.mjs` pins the in-tool backup (admin clicks → JSON download → the 10 table keys + RLS-caveat meta).
 
 ### Installable app (PWA)
 
