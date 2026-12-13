@@ -504,6 +504,24 @@ UUID step, not the email jobs or dashboard-only Auth config.
 > above, run once, with the steps corrected from what actually happened and the
 > date recorded). Managed PITR (3) is an optional paid upgrade, not required.
 
+### One-off: purge the pre-daily manual history
+
+Until 2026-08-01 snapshots were entered by hand (monthly, partly backfilled);
+since then `cardmarket-daily` writes one row per product per day.
+`supabase/purge-pre-daily.sql` removes the manual rows so the history is the
+automated series only. **Take a backup first** (run the *Database backup*
+workflow), then in the SQL editor run **STEP 1** (read-only preview: how many
+rows go, and which products have *no* daily data), then **STEP 2** (one
+transaction; prints what it deleted and how many pre-cutoff rows remain).
+A product with no snapshot on or after the cutoff keeps its old rows by default
+(deleting them would leave it without a price and drop it off the board); a
+commented stricter variant at the end deletes those too. Afterwards every chart
+starts at August 2026 and the "since first snapshot" / "vs tracked peak" /
+data-maturity readings are re-based to the daily history; fair prices (latest
+snapshot only) don't move. The offline `pokemon_data.xlsx` fallback is left
+as-is — its rows all predate the cutoff, and the workbook contract needs at
+least one row per product.
+
 ## Optional: automated Cardmarket ingestion
 
 Instead of entering prices by hand each month, a scheduled job can write the
