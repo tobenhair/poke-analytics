@@ -7342,18 +7342,18 @@ const rotatedEvents = {
 };
 function enterZoomLandscape(overlay) {
   if (!ZOOM_PORTRAIT_MQ.matches) return;
-  // Rotate first so the chart is built landscape; the native route, if it
-  // succeeds, drops the rotation once the screen has turned.
+  // Rotate first so the chart is built landscape, then try the native route.
+  // The class is never removed on a successful lock: the rotation CSS is scoped
+  // to a portrait viewport, so it switches itself off only once the screen has
+  // *actually* turned (and the media-query listener then rebuilds the chart with
+  // gestures on). A lock() that resolves without rotating — headless Chromium
+  // does, and so can a device with rotation pinned — keeps the CSS fallback.
   overlay.classList.add('zoom-rotated');
   const lock = screen.orientation && screen.orientation.lock;
   if (!overlay.requestFullscreen || !lock) return;
   overlay.requestFullscreen({ navigationUI: 'hide' })
     .then(() => screen.orientation.lock('landscape'))
-    .then(() => {
-      zoomNativeLandscape = true;
-      overlay.classList.remove('zoom-rotated');
-      rebuildZoomChart();   // gestures back on
-    })
+    .then(() => { zoomNativeLandscape = true; })
     .catch(() => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); });
 }
 function exitZoomLandscape(overlay) {

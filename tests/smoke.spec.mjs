@@ -626,9 +626,10 @@ test.describe('enlarged chart on a portrait phone turns landscape', () => {
       const c = window.Chart.getChart('chart-zoom-canvas');
       return c && c.width > c.height;
     })).toBe(true);
-    // Retried until the layout settles: headless Chromium grants the native
-    // fullscreen attempt, then refuses the orientation lock, and the exit from
-    // fullscreen resizes the page a moment after open.
+    // Retried until the layout settles: depending on the build, headless
+    // Chromium grants fullscreen and then refuses the orientation lock (the exit
+    // from fullscreen resizes the page a moment after open) or "grants" the lock
+    // without turning the screen — either way the CSS rotation must hold.
     await expect(async () => {
       const pt = await page.evaluate(() => {
         const c = window.Chart.getChart('chart-zoom-canvas');

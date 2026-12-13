@@ -395,7 +395,7 @@ pieces are load-bearing and `tests/a11y.spec.mjs` fails if they are removed:
   100vh × 100vw and rotates it 90° about its top-left corner — the only route on
   iOS, which has no orientation-lock API), then tries the native route —
   `requestFullscreen()` + `screen.orientation.lock('landscape')` (Android/PWA) —
-  and drops the rotation if that succeeds; `exitZoomLandscape()` undoes either,
+  and keeps the class either way — the rotation CSS is scoped to a portrait viewport, so it lifts itself only once the screen has *actually* turned (a `lock()` that resolves without rotating, as headless Chromium's does, keeps the fallback); `exitZoomLandscape()` undoes either,
   and leaving native fullscreen (back gesture) closes the view. The rotation is
   scoped by a portrait media query, so a phone turned physically gets the plain
   full-screen landscape layout (`max-height:500px` landscape block) instead, and
