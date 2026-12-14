@@ -1,0 +1,151 @@
+/* Responsive — the shared breakpoints (1100 / 680 / 460px) and reduced motion. Must load after base/components/features it overrides.
+   Part of the stylesheet split out of index.html; the <link> order in index.html
+   is the cascade order — do not reorder. */
+
+/* ── Responsive ── */
+@media (max-width: 1100px) {
+  .kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 900px) {
+  .entry-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  #tab-welcome .panel + div[style*="grid-template-columns: repeat(2"] { grid-template-columns: 1fr !important; }
+  #tab-welcome div[style*="grid-template-columns: repeat(3"] { grid-template-columns: 1fr !important; }
+}
+@media (max-width: 680px) {
+  /* Section rhythm + side gutters step down on a phone — one place, every tab. */
+  :root { --section-gap: 30px; --pad-x: 12px; --pad-x-tile: 12px; }
+  .wrapper { padding: 28px 16px 48px; }
+  /* The "Age Threshold" label reads a touch wider in DM Sans (the descriptive
+     font role), so the label · slider · value · ⓘ row tightens its gaps on a
+     phone to keep the board filter row inside a 320px viewport (WCAG 1.4.10). */
+  .age-control { gap: 7px; }
+
+  /* Holdings add editor on a phone: product search on its own row, then a
+     compact qty · €/unit · Add row (cost grows to fill beside the small qty).
+     An explicit flex-basis (not auto) is needed or .field-input's width:100%
+     makes cost claim a whole line. */
+  .pe-holdings .pe-product { flex-basis: 100%; }
+  .pe-holdings .pe-cost { flex: 1 1 84px; max-width: none; }
+  .pe-holdings .pe-atype { flex: 1 1 84px; max-width: none; }
+  /* Tighter still on a phone: smaller field type + padding and a slimmer
+     Add button, so the type / price / Add controls sit comfortably on one
+     row (still ≥24px tall for the touch target). */
+  .pe-holdings { gap: 6px; padding: 10px var(--pad-x); }
+  .pe-holdings .field-input, .pe-holdings .field-select { font-size: var(--text-sm); padding: 6px 9px; }
+  .pe-holdings .add-btn { padding: 7px 13px; font-size: var(--text-sm); }
+
+  /* ── The board on a phone ──
+     Measured before this: the 9 columns are 1,098px wide in a 356px window,
+     so the only things visible without a sideways swipe were Product and
+     Type — the price a shopper already knows, and none of the judgement.
+     Fair Price, the north-star answer, began at x=392 with nothing hinting
+     it existed. Column priority (what ROADMAP's finding 6 asks for) rather
+     than more scrolling: keep Product · Price · Fair Price, drop the six
+     detail columns, and freeze the product name so a swipe can't lose the
+     row you are reading. Everything hidden here is one tap away in the
+     drill-down, which fits a phone viewport exactly. The product's own name
+     states its type ("… Booster Box" / "… ETB" / "… Bundle"), so the Type
+     badge is the one that costs nothing to drop. */
+  .table-wrap .col-detail { display: none; }
+  /* Grouped-board headline rows wrap on a phone so the long era/set summary
+     line can't force the table wider than the screen. */
+  .grp-row > td { white-space: normal; }
+  .grp-stats { display: block; padding: 2px 14px 10px 30px; }
+  .table-wrap thead th:first-child,
+  .table-wrap tbody td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--card);
+  }
+  /* Stacking order matters here: the header row is already sticky at
+     z-index 2, so the frozen body cells must sit *below* it (1) and the
+     frozen header cell — sticky in both axes — above it (3). Equal values
+     let the first body cell paint over the column labels. */
+  .table-wrap tbody td:first-child { z-index: 1; }
+  .table-wrap thead th:first-child { z-index: 3; }
+  .product-name { max-width: 170px; }
+  /* The verdict is the answer that survives on a narrow screen — let it wrap
+     instead of clipping mid-word ("· near tracke…"). */
+  .verdict-line { white-space: normal; }
+  .scroll-hint { display: block; }
+  .kpi-row { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .kpi { padding: 18px var(--pad-x); }
+  .kpi-value { font-size: var(--display-xl); }
+  h1 { font-size: var(--display-lg); }
+  header { flex-wrap: wrap; gap: 14px; }
+  /* On a phone the header wraps: the logo takes row 1 and the meta takes the
+     full width of row 2, so the currency + account controls right-align (their
+     row is justify-content:flex-end). Full width matters for the account menu
+     too — with the trigger at the right edge, its right:0 dropdown opens
+     leftward and stays on screen (left-aligned it overflowed off the edge). */
+  .header-meta { text-align: right; flex-basis: 100%; }
+  .tab-btn { padding: 8px 15px; font-size: var(--text-sm); }
+  /* Once the bar wraps to two rows a full pill radius reads as a mistake. */
+  .tab-bar { border-radius: 22px; }
+  /* Tighten section chrome so charts/tables keep usable width */
+  .panel-header { padding: 18px var(--pad-x) 14px; }
+  /* Analysis charts (§02/§03/§04): keep the card + axes + legend, but trim the
+     side padding hard so the plot uses almost the full width. */
+  .chart-panel { padding: 14px 4px; }
+
+  /* Portfolio value chart on a phone: axes off (see chartAxelessOnMobile) so
+     the plot uses the full width of its card — but kept INSIDE the card. A
+     full-viewport bleed read as an odd opaque block, since the bled area sits
+     on the (differently-toned) page background outside the card. Dropping the
+     side padding to 0 already gives it the card's full inner width. */
+  #portfolio-value-chart-wrap { padding: 8px 0 0; }
+  #portfolio-value-chart { max-height: 340px; }
+
+  /* Dialogs use more of a phone: a slim overlay gutter and the standard
+     phone side padding (--pad-x = 12px) so content reaches nearer the edges
+     (36px→20px→--pad-x over time; only the horizontal is trimmed, per the
+     design tokens — vertical rhythm reads fine). */
+  .modal-overlay { padding: 8px; }
+  .modal { padding: 18px var(--pad-x); border-radius: 16px; }
+  /* Reserve the top-right corner for the ✕ so the set-identity badge never
+     slides under it once the side padding is this tight. */
+  .set-identity { padding-right: 34px; }
+  /* Drill-down charts stay within the modal padding and KEEP their axes — the
+     reduced modal padding above already gives them near-full width, and an
+     analytical chart with no hover (touch) needs the axis to be readable. */
+  .drill-chart { height: 220px; }
+
+  .filters { gap: 10px; }
+  .sort-select { margin-left: 0; width: 100%; }
+  /* Let the tables scroll horizontally on their own without trapping page scroll */
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  thead th, tbody td { padding: 12px 12px; }
+  /* Modals are effectively full-screen on a phone; the Bebas title at
+     --display-lg wrapped to two oversized lines (the drill-down and chart-zoom
+     headings especially). One step down reads as a heading, not a billboard. */
+  .modal h2 { font-size: var(--display-md); }
+}
+@media (max-width: 460px) {
+  /* Lift the two smallest steps a notch on a phone — at ~10px the mono
+     stat/eyebrow labels were below comfortable reading. Redefining the
+     tokens keeps everything on-scale (no per-element font-size overrides). */
+  :root { --text-2xs: 0.68rem; --text-xs: 0.72rem; }
+  .kpi-row { grid-template-columns: 1fr; }
+  .tab-btn { padding: 8px 12px; font-size: var(--text-xs); letter-spacing: 0.03em; }
+  .panel-title { font-size: var(--display-xs); }
+  .section-desc, .kpi-intro { font-size: var(--text-md); }
+  /* Where-to-start card: let the product name use the full width and wrap
+     instead of truncating ("Prismatic Evolutions Boo…"), and shrink the
+     competing rank/score numbers a step so the name wins the row. */
+  .pick-name, .pick-name .row-open { white-space: normal; overflow: visible; text-overflow: clip; }
+  .pick-rank, .pick-score, .pick-gap { font-size: var(--display-sm); }
+  /* The two biggest Bebas headings dominate a phone at --display-xl/-lg —
+     step them down one so they read as headings, not billboards. */
+  h1 { font-size: var(--display-md); }
+  .hero-title { font-size: var(--display-lg); }
+}
+
+.fade-in { animation: fadeIn 0.6s var(--ease) both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  .rv { opacity: 1 !important; transform: none !important; }
+}

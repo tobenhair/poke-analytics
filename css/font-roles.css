@@ -1,0 +1,40 @@
+/* Font roles — the single grouped "words are DM Sans" rule. Deliberately LAST so it wins over every component font-family above it.
+   Part of the stylesheet split out of index.html; the <link> order in index.html
+   is the cascade order — do not reorder. */
+
+/* ════════ Font role: descriptive UI text → DM Sans (--font-ui) ════════
+   "Words are DM Sans; numbers are DM Mono." Labels, eyebrows, sub-lines,
+   hints, verdicts, messages, set/product names and control chrome move to the
+   softer sans face — a less "technical" read, and DM Mono was rough at label
+   sizes (~10px). Placed LAST so it wins the cascade over each rule's own
+   mono default, at every width (it beats the phone media queries too). Only
+   the selectors listed here change; every figure/price/×/score/%, the code
+   literals (.code-inline, the Format-Guide filenames), the compact data tags
+   (.type-badge / .holding-chip) and the Chart.js axis fonts are deliberately
+   NOT listed, so they keep their monospace and stay column-aligned.
+   Adjusting the "less technical" reach = adding or removing a selector here. */
+.subtitle, .last-update,
+.tab-btn, .pill, .sort-select, .board-search, .board-more-btn, .desc-toggle,
+.filter-label, .cmp-chip, .cmp-empty, .chart-sel,
+.section-eyebrow, .panel-badge, thead th,
+.grp-toggle, .grp-stats, .scroll-hint, .board-lens-hint,
+.verdict-line, .fair-fit-note,
+.drill-verdict, .set-identity-name,
+.drill-stat .k, .drill-stat .s, .drill-links .k, .drill-ingredient,
+.drill-scn-intro, .drill-scn-lbl, .drill-scn-ticks span, .drill-scn-out-k,
+.drill-scn-signal, .drill-scn-reset,
+.pick-meta, .pick-flag,
+.chart-zoom-hint, .lens-chart-cap,
+.news-meta, .news-group-title, .news-empty,
+.conc-group h4, .balancer-suggest h4, .suggest-set,
+.kpi-label, .kpi-sub,
+.data-banner .why, .modal-intro, .field-label, .entry-quality .q-line,
+.tag-req, .tag-opt,
+.portfolio-tile .lbl, .portfolio-sell-btn, .portfolio-cancel-btn,
+.portfolio-empty, .portfolio-error,
+.holding-lbl, .mv-head, .mv-sub,
+.demo-viz-title, .demo-viz-badge, .demo-viz-sub, .viz-legend,
+.unlock-t, .unlock-d,
+.step-label, .demo-foot {
+  font-family: var(--font-ui);
+}

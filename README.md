@@ -185,7 +185,8 @@ The in-app **File Format Guide** (the **Format Guide** button on the **Analysis*
 ## Project layout
 
 ```
-index.html               Self-contained dashboard (markup, styles, and logic)
+index.html               The dashboard: markup and logic (styles in css/)
+css/                     The stylesheet, split in cascade order (tokens → base → … → font-roles)
 metrics.js               The analytical core as pure functions (shared by the
                          page and the unit tests — one source of truth)
 pokemon_data.xlsx        Tracked data workbook
@@ -256,7 +257,7 @@ regression in keyboard operation or WCAG conformance:
 npm install          # one-time: installs the dev dependencies
 npm run test:unit       # the scoring/metrics math (metrics.js) + cross-file invariants
 npm run validate        # validate pokemon_data.xlsx against the required format
-npm run check:dead-code # unused CSS rules, element IDs and functions in index.html
+npm run check:dead-code # unused CSS rules, element IDs and functions in the app files
 npm run check:design-tokens  # colours/font sizes that bypass the design tokens
 npm run test:e2e        # browser tests: static smoke, signed-in surface, accessibility
 npm test                # all of the above
