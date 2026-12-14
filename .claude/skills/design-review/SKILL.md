@@ -5,7 +5,7 @@ description: Use whenever you add or change any UI in this dashboard — markup,
 
 # Design review — keep it minimal, consistent, navigable
 
-This app is a single self-contained `index.html`. Its look is a deliberate,
+This app is `index.html` plus its stylesheet in `css/` (seven files, `<link>`ed in cascade order; tokens in `css/tokens.css`). Its look is a deliberate,
 restrained **dark analytics** aesthetic. New UI must feel like it was always
 part of the app — not a bolt-on. Someone has to guard that; on any UI change,
 that someone is you.
@@ -84,7 +84,7 @@ the family; use the token):
 - `--font-ui` (`DM Sans`) — **words**: body copy *and* descriptive UI text —
   labels, eyebrows, sub-lines, hints, verdicts, messages, control chrome. This is
   the "less technical" role. The reach is one grouped rule at the end of the
-  stylesheet (search *"Font role: descriptive UI text"*): a surface uses the sans
+  stylesheet (`css/font-roles.css`, loaded last; search *"Font role: descriptive UI text"*): a surface uses the sans
   face iff it is listed there, so adding/removing a selector tunes the reach and a
   figure can never accidentally lose its monospace. Rule of thumb: **words are
   `--font-ui`, numbers are `--font-mono`.**

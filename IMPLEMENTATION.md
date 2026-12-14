@@ -517,10 +517,14 @@ already the model for the rest).
 index.html              markup + the Supabase config, early error buffer and splash scripts
 css/
   tokens.css            :root design tokens
-  base.css              reset, type, header, tab bar
-  components.css        panels, pills, tables, badges, buttons, dialogs
-  features.css          board, charts, portfolio, drill-down, demo, news
-  responsive.css        the 680px / 460px blocks (kept last — cascade order unchanged)
+  base.css              reset, icons, focus rule, header, tab bar, reveal-on-scroll
+  components.css        filters/pills, KPI tiles, panels, explainers, the board table, badges
+  features.css          drill-down, picks, charts + enlarged chart, news, splash, dialogs, Data Entry, Portfolio
+  responsive.css        the shared 1100 / 680 / 460px blocks + reduced motion
+  pages.css             admin/auth/account menu, Welcome, glossary, the demo page
+  font-roles.css        the grouped "words are DM Sans" rule — last, so it wins
+  (the <link> order in index.html is the cascade order; pages.css follows
+  responsive.css because it did in the original stylesheet)
 js/
   app.js                the only entry point: start-up, data reload, one render list, boot()
   core/state.js         ALL mutable app state, in one exported object
@@ -581,10 +585,14 @@ js/
   enlarged chart at desktop and phone sizes (computed styles, not pixels: fonts
   render differently on CI and dev machines, and a style diff names the property
   that changed).
-- **Phase 1 — CSS out.** Cut the `<style>` block into the five `css/` files *in
-  its current order* (so the cascade is untouched), add them to `sw.js` `SHELL`
-  and bump `CACHE`. Done = `style:diff` against the pre-split `main` is clean.
-  Re-homing rules into better files comes later, as separate small changes.
+- **Phase 1 — CSS out. ✅ Done.** The `<style>` block is cut into seven `css/`
+  files *in its original order* (so the cascade is untouched) — seven, not the
+  five first planned, because the admin/auth/Welcome/demo rules and the final
+  font-role rule sat *after* the responsive block and moving them ahead of it
+  could change which rule wins. They are in `sw.js` `SHELL` (`CACHE` bumped to
+  `v2`; `tests/pwa.spec.mjs` now reads the cache name from `sw.js`). `style:diff`
+  against the pre-split `main` is clean on all 14 views. Re-homing rules into
+  better files comes later, as separate small changes.
 - **Phase 2 — core modules.** `state.js` (+ the `state.` renames), `sample-data.js`,
   format / fx / palette / overlays, and the chart helpers. The largest but most
   mechanical diff.

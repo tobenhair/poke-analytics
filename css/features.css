@@ -1,0 +1,803 @@
+/* Features — drill-down, Where-to-start picks, charts + the enlarged chart, news, banners/status, boot splash, dialogs, Data Entry, Portfolio.
+   Part of the stylesheet split out of index.html; the <link> order in index.html
+   is the cascade order — do not reorder. */
+
+/* ── Product drill-down modal ── */
+.drill-verdict {
+  font-family: 'DM Mono', monospace; font-size: var(--text-lg); letter-spacing: 0.02em;
+  padding: 10px var(--pad-x-tile); border-radius: 10px; border: 1px solid var(--hairline);
+  border-left-width: 2px; background: var(--bg3); margin-bottom: 22px;
+}
+/* Set-identity header — always present so a product is never a blank title.
+   Mirrors .drill-verdict's accent-left-on-bg3 pattern; the category hue is set
+   inline (categoryColor). Carries the type badge always, and the set name as a
+   mono label; the set logo (TCGdex, best-effort) swaps in over that name when
+   it loads — never a broken image. See footer for the logo attribution. */
+.set-identity {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px var(--pad-x-tile); margin-bottom: 18px;
+  background: var(--bg3); border: 1px solid var(--hairline);
+  border-left-width: 3px; border-radius: var(--radius-sm);
+}
+.set-identity-name {
+  font-family: 'DM Mono', monospace; font-size: var(--text-sm);
+  color: var(--muted); letter-spacing: 0.02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;
+}
+.set-identity #drill-type-badge { margin-left: auto; flex: none; }
+/* Height-capped logo; hidden until it actually loads (text set name is the
+   fallback). No bottom margin — the .set-identity row owns the spacing. */
+.drill-logo { height: 40px; width: auto; max-width: 200px; object-fit: contain; display: block; margin: 0; }
+.drill-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px; margin-bottom: 30px;
+}
+.drill-stat { background: var(--bg3); border: 1px solid var(--hairline); border-radius: 12px; padding: 12px var(--pad-x-tile); }
+.drill-stat .k { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 8px; }
+.drill-stat .v { font-family: 'DM Mono', monospace; font-size: var(--display-xs); color: var(--text); }
+.drill-stat .s { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted); margin-top: 4px; }
+.drill-chart { position: relative; height: 240px; }
+.drill-ingredients { display: flex; flex-direction: column; gap: 8px; }
+.drill-ingredient { display: flex; justify-content: space-between; gap: 14px; font-family: 'DM Mono', monospace; font-size: var(--text-sm); padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.drill-ingredient .lbl { color: var(--muted); }
+/* Marketplace links (Cardmarket / eBay) — reuse .text-link; just space the icon and lay them in a row. */
+.drill-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 16px 0 4px; }
+.drill-links .k { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.drill-links .text-link { gap: 7px; }
+/* What-if sandbox inside the drill-down (was §09 Scenario Explorer). Same
+   ids/JS as before; scoped to the analysed product, so no product picker. */
+.drill-scn-intro { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted); line-height: 1.6; margin-bottom: 18px; }
+.drill-scenario { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+.drill-scn-sliders { display: flex; flex-direction: column; gap: 26px; }
+.drill-scn-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.drill-scn-lbl { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+.drill-scn-val { font-family: 'Bebas Neue', sans-serif; font-size: var(--display-md); }
+.drill-scn-ticks { display: flex; justify-content: space-between; margin-top: 5px; }
+.drill-scn-ticks span { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted); }
+.drill-scn-reset { align-self: flex-start; padding: 7px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg3); color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-md); cursor: pointer; letter-spacing: 0.05em; transition: color 0.2s var(--ease), border-color 0.2s var(--ease); }
+.drill-scn-reset:hover { color: var(--text); border-color: var(--muted); }
+.drill-scn-outputs { display: flex; flex-direction: column; gap: 14px; }
+.drill-scn-out { background: var(--bg3); border: 1px solid var(--border); border-top: 2px solid var(--scn-accent); border-radius: 12px; padding: 16px 20px; }
+.drill-scn-out-k { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 8px; }
+.drill-scn-out-row { display: flex; align-items: baseline; gap: 12px; }
+.drill-scn-out-v { font-family: 'Bebas Neue', sans-serif; font-size: var(--display-lg); }
+.drill-scn-out-d { font-family: 'DM Mono', monospace; font-size: var(--text-md); }
+.drill-scn-track { margin-top: 10px; height: 4px; background: var(--border); border-radius: 2px; }
+.drill-scn-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease; width: 0%; }
+.drill-scn-signal { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 14px 20px; font-family: 'DM Mono', monospace; font-size: var(--text-md); text-align: center; letter-spacing: 0.05em; color: var(--muted); }
+@media (max-width: 620px) { .drill-scenario { grid-template-columns: 1fr; } }
+.score-bar-wrap { display: flex; align-items: center; gap: 10px; }
+.score-bar-bg { flex: 1; height: 3px; background: rgba(255,255,255,0.08); border-radius: var(--radius-pill); min-width: 56px; overflow: hidden; }
+.score-bar-fill { height: 100%; border-radius: var(--radius-pill); transition: width 0.6s var(--ease); }
+.score-val { font-family: 'DM Mono', monospace; font-size: var(--text-sm); min-width: 36px; text-align: right; }
+
+.trend-up { color: var(--accent4); }
+.trend-down { color: var(--accent2); }
+.trend-neutral { color: var(--muted); }
+
+
+/* The overview's summary line, above its deal list. */
+.overview-lead {
+  margin: 0;
+  padding: 18px var(--pad-x) 4px;
+  color: var(--muted);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+.overview-lead strong { color: var(--text); font-weight: 500; }
+/* A deal's gap to fair price, in the slot .pick-score occupies for a rank. */
+.pick-gap {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--display-md);
+  color: var(--accent4);
+  white-space: nowrap;
+}
+.pick-gap .unit { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted); }
+.overview-empty { padding: 8px var(--pad-x) 22px; color: var(--muted); font-size: var(--text-lg); line-height: 1.6; }
+
+.pick-item {
+  padding: 16px var(--pad-x);
+  border-bottom: 1px solid var(--hairline);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition: background 0.2s var(--ease), padding-left 0.25s var(--ease);
+}
+.pick-item:last-child { border-bottom: none; }
+.pick-item:hover { background: rgba(244,198,81,0.03); padding-left: calc(var(--pad-x) + 8px); }
+/* Top Picks rows open the drill-down on click (the whole item is the target). */
+.pick-rank {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--display-md);
+  color: var(--muted);
+  min-width: 26px;
+  line-height: 1;
+}
+.pick-rank.gold { color: var(--accent); }
+.pick-rank.silver { color: var(--medal-silver); }
+.pick-rank.bronze { color: var(--medal-bronze); }
+.pick-info { flex: 1; min-width: 0; }
+.pick-name { font-size: var(--text-lg); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-meta { font-size: var(--text-xs); color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 3px; }
+.pick-score { font-family: 'Bebas Neue', sans-serif; font-size: var(--display-md); color: var(--accent); white-space: nowrap; }
+.pick-score .unit { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted); }
+/* The three-metric line under a pick — all three signals, active lens lit. */
+.pick-metrics { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px;
+  font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted); }
+.pick-metric.active { color: var(--text); }
+/* A new set (age weight < 1) gets a subtle accent rule + a per-card age-weight
+   flag, so it's scannable wherever the active lens ranks it. */
+.pick-item.is-new { box-shadow: inset 3px 0 0 var(--accent); }
+.pick-flag { margin-top: 5px; font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--accent); }
+#overview-deals .pick-item, #overview-unproven .pick-item { cursor: pointer; }
+
+/* ── Charts ── */
+.chart-panel { padding: 24px var(--pad-x); }
+/* Portfolio value chart: its own padding + height (was inline). On a phone
+   both are overridden in the 680px block so it goes full-bleed. */
+#portfolio-value-chart-wrap { padding: 20px var(--pad-x); }
+#portfolio-value-chart { max-height: 280px; }
+/* Expand-to-fullscreen affordance — offered at every width (the enlarged view
+   is zoomable/pannable, useful on desktop too). margin-left:auto right-aligns
+   it after the title/badge/controls. */
+.chart-expand-btn {
+  display: inline-flex;
+  margin-left: auto;
+  align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  cursor: pointer;
+}
+.chart-expand-btn:hover { color: var(--text); border-color: var(--hairline); }
+/* The enlarged chart lives in a wide dialog; the body gives the responsive
+   canvas real height (it fills the parent with maintainAspectRatio:false). */
+#chart-zoom-modal .modal { max-width: 960px; width: 100%; }
+.chart-zoom-body { position: relative; width: 100%; height: 70vh; margin-top: 14px;
+  touch-action: none; /* let the zoom plugin own pinch/pan instead of the page */ }
+/* Escape the global canvas max-height cap so the enlarged chart fills the body. */
+.chart-zoom-body canvas { max-height: none; }
+.chart-zoom-foot { display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.chart-zoom-hint { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted); }
+/* Drill-down chart headings carry the expand control at their right end. */
+.modal-section-head { display: flex; align-items: flex-start; gap: 12px; }
+.modal-section-head h3 { flex: 1; min-width: 0; }
+/* Full-screen chart layout on a phone — shared by the CSS-rotated view (portrait,
+   .zoom-rotated: the dialog is laid out landscape, 100vh × 100vw, then turned
+   90° about its top-left corner so it exactly covers the screen) and a phone
+   that is physically landscape (short viewport). The dialog becomes a column
+   and the chart body takes whatever height the title and footer leave. */
+/* The full-screen chart layout: the dialog fills the screen as a column and
+   the chart body takes whatever height the title and footer leave. */
+@media (max-width: 680px) and (orientation: portrait) {
+  #chart-zoom-modal.zoom-rotated { padding: 0; }
+  #chart-zoom-modal.zoom-rotated .modal {
+    position: fixed; top: 0; left: 100vw;
+    width: 100vh; width: 100dvh; height: 100vw;
+    transform-origin: top left; transform: rotate(90deg);
+    display: flex; flex-direction: column;
+    max-width: none; max-height: none; border-radius: 0; overflow: hidden;
+    padding: 10px var(--pad-x);
+  }
+  #chart-zoom-modal.zoom-rotated .modal h2 { font-size: var(--display-xs); padding-right: 40px; }
+  #chart-zoom-modal.zoom-rotated .chart-zoom-body { flex: 1; min-height: 0; height: auto; margin-top: 6px; }
+  #chart-zoom-modal.zoom-rotated .chart-zoom-foot { margin-top: 6px; }
+  #chart-zoom-modal.zoom-rotated .range-pills { margin-bottom: 0; }
+  /* Pinch/pan are off while rotated, so there is nothing to reset. */
+  #chart-zoom-modal.zoom-rotated #chart-zoom-reset { display: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #chart-zoom-modal { padding: 0; }
+  #chart-zoom-modal .modal {
+    display: flex; flex-direction: column; width: 100vw; height: 100vh; height: 100dvh;
+    max-width: none; max-height: none; border-radius: 0; overflow: hidden; padding: 10px var(--pad-x);
+  }
+  #chart-zoom-modal .modal h2 { font-size: var(--display-xs); padding-right: 40px; }
+  #chart-zoom-modal .chart-zoom-body { flex: 1; min-height: 0; height: auto; margin-top: 6px; }
+  #chart-zoom-modal .chart-zoom-foot { margin-top: 6px; }
+  #chart-zoom-modal .range-pills { margin-bottom: 0; }
+}
+
+/* ── News (the News tab list) — headline lists, TCG-first ── */
+.news-link { display: block; padding: 12px var(--pad-x); text-decoration: none; color: var(--text); }
+.news-link:hover { background: rgba(244,198,81,0.03); }
+.news-title { font-size: var(--text-lg); line-height: 1.35; }
+.news-meta { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+.news-cat { color: var(--accent); }
+/* The grouped full list — the News tab pane (.news-full), grouped under a
+   small category heading. */
+.news-full { margin-top: 8px; }
+.news-group + .news-group { margin-top: 22px; }
+.news-group-title { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--accent);
+  text-transform: uppercase; letter-spacing: 0.14em; margin-bottom: 6px; }
+.news-full ul { list-style: none; }
+.news-full li + li { border-top: 1px solid var(--hairline); }
+.news-empty { padding: 16px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-sm); }
+
+canvas { max-height: 220px; }
+/* Per-lens set/product comparison chart inside the board panel (Relative /
+   Momentum lenses). A diverging horizontal bar chart whose height is a
+   function of its bar count, so it lives in a capped scroll area and the
+   canvas escapes the 220px cap (same wrapper trick the drill charts use). */
+.board-lens-chart { padding: 8px 22px 4px; border-bottom: 1px solid var(--hairline); }
+.lens-chart-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.lens-chart-cap { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); letter-spacing: 0.06em; color: var(--muted); }
+.lens-chart-scroll { max-height: 380px; overflow-y: auto; }
+.lens-chart-wrap { position: relative; height: 260px; }
+.lens-chart-wrap canvas { max-height: none; }
+
+.trend-select {
+  background: var(--bg3); border: 1px solid var(--hairline); color: var(--text);
+  font-family: 'DM Mono', monospace; font-size: var(--text-sm);
+  padding: 6px 12px; border-radius: var(--radius-pill); outline: none; cursor: pointer;
+  max-width: 180px; overflow: hidden; text-overflow: ellipsis;
+  transition: border-color 0.2s var(--ease);
+}
+.trend-select:focus { border-color: var(--accent); }
+
+
+footer {
+  text-align: center;
+  padding: 40px 20px 8px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-xs);
+  border-top: 1px solid var(--hairline);
+  letter-spacing: 0.08em;
+  margin-top: 24px;
+}
+
+/* Gold, because it marks a signal. The emoji it replaced carried its own
+   colour and couldn't take the token's; the icon inherits this one. The
+   alert bell overrides it inline (gold when just crossed, muted when not). */
+.buy-flag { font-style: normal; cursor: help; color: var(--accent); }
+.sell-flag { font-style: normal; cursor: help; color: var(--accent2); }
+
+
+.val-excellent { color: var(--accent4); }
+.val-good { color: var(--accent); }
+.val-poor { color: var(--accent2); }
+
+/* ── Data-source banner ──
+   Shown while the page is running on the built-in sample data: either the
+   workbook hasn't loaded yet, or it failed. Deliberately a persistent strip
+   rather than the transient .status-pill — a message that scrolls away can't
+   stop someone reading sample prices as real ones. */
+.data-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 22px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(244,198,81,0.28);
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: var(--text-lg);
+  line-height: 1.55;
+}
+.data-banner .icon { color: var(--accent); margin-top: 2px; }
+.data-banner strong { color: var(--accent); font-weight: 500; }
+.data-banner .why { color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-sm); }
+
+/* ── Status pill ──
+   The generic inline save/load status line. Written by setStatus(); used by
+   #analysis-status (Analysis tab) and #portfolio-status (Portfolio tab).
+   The .ok/.err modifiers are set from JS, so they are referenced as string
+   literals there — grep before renaming. */
+.status-pill {
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  /* Must wrap, not overflow. As a nowrap pill in a flex-end row it ran off
+     the *left* edge on a phone, and negative overflow creates no scroll
+     area — so "✕ Cloud save failed" was unreachable on the one flow that
+     writes data. Long error strings can exceed the row at any width. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.status-pill.ok  { color: var(--accent4); background: rgba(127,212,147,0.1); border: 1px solid rgba(127,212,147,0.2); }
+.status-pill.err { color: var(--accent2); background: rgba(239,106,96,0.1);   border: 1px solid rgba(239,106,96,0.2); }
+.guide-btn {
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  /* Named properties, not `all` — see .pill. */
+  transition: color 0.25s var(--ease), border-color 0.25s var(--ease);
+  white-space: nowrap;
+}
+.guide-btn:hover { border-color: var(--accent3); color: var(--accent3); }
+
+/* ── Boot splash (see #app-loader) ──
+   Opaque so the first paint and the sample→cloud transient never show
+   through; fades out once data is ready. Above every overlay, below the
+   missing-library guard (9999). */
+.app-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition: opacity 0.35s var(--ease);
+}
+.app-loader--out { opacity: 0; pointer-events: none; }
+.app-loader-inner { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.app-loader-mark {
+  width: 60px; height: 60px;
+  border-radius: 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px -4px rgba(0,0,0,0.6);
+  display: block;
+}
+/* The three bars breathe left-to-right — a "live chart" cue, not a spinner. */
+.app-loader-mark rect { animation: loader-bar 1.2s var(--ease) infinite; }
+.app-loader-mark rect:nth-of-type(2) { animation-delay: 0.15s; }
+.app-loader-mark rect:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes loader-bar { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.app-loader-word {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--display-sm);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: var(--text);
+}
+.app-loader-sub {
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-xs);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-loader { transition: none; }
+  .app-loader-mark rect { animation: none; opacity: 1; }
+}
+
+/* ── Format guide modal ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(4,5,8,0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.modal-overlay.open { display: flex; animation: paneFade 0.35s var(--ease) both; }
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  max-width: 760px;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 36px;
+  position: relative;
+  box-shadow: 0 40px 100px -40px rgba(0,0,0,0.9);
+  /* Own compositing layer. The overlay behind is backdrop-filtered; without
+     this the blurred backdrop re-samples on every scroll frame of this
+     (scrollable) child, which shows up as the background flickering while you
+     scroll inside the dialog. Promoting the scroller to its own layer
+     decouples its paint from the backdrop. */
+  transform: translateZ(0);
+}
+/* 28×28 hit area, not the 11×15 the glyph alone measured — that was the
+   worst of the five controls under the 24px AA target minimum (WCAG 2.5.8).
+   The offsets are pulled in by half the growth so the ✕ itself stays where
+   it has always been. */
+.modal-close {
+  position: absolute;
+  top: 14px; right: 14px;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: none;
+  color: var(--muted); font-size: var(--display-sm);
+  cursor: pointer; line-height: 1;
+  transition: color 0.2s var(--ease);
+}
+.modal-close:hover { color: var(--text); }
+.modal h2 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--display-lg);
+  letter-spacing: 0.06em;
+  font-weight: 400;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+.modal-intro { font-size: var(--text-lg); color: var(--muted); margin-bottom: 26px; font-family: 'DM Mono', monospace; line-height: 1.6; }
+.modal-section { margin-bottom: 30px; }
+.modal-section h3 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: var(--display-xs);
+  letter-spacing: 0.08em;
+  font-weight: 400;
+  color: var(--accent3);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+.col-table { width: 100%; border-collapse: collapse; }
+.col-table th {
+  text-align: left;
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+}
+.col-table td {
+  font-size: var(--text-md);
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  vertical-align: top;
+}
+.col-table td:first-child { font-family: 'DM Mono', monospace; color: var(--accent); font-size: var(--text-sm); }
+.col-table td:last-child  { color: var(--muted); font-size: var(--text-sm); }
+.tag-req  { display:inline-block; padding:2px 8px; border-radius: var(--radius-pill); font-size: var(--text-2xs); font-family:'DM Mono',monospace; background:rgba(239,106,96,0.12); color:var(--accent2); border:1px solid rgba(239,106,96,0.2); }
+.tag-opt  { display:inline-block; padding:2px 8px; border-radius: var(--radius-pill); font-size: var(--text-2xs); font-family:'DM Mono',monospace; background:var(--bg3); color:var(--muted); border:1px solid var(--border); }
+.modal-note {
+  background: var(--bg3);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--accent);
+  border-radius: 10px;
+  padding: 16px var(--pad-x-tile);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: 1.7;
+}
+.modal-note b { color: var(--text); }
+
+/* ── Data Entry — stacked, single column ── */
+.entry-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 44px;
+  margin-bottom: 24px;
+}
+/* the config panels (snapshot + add product) sit below the table as a
+   tidy pair, so nothing stretches uncomfortably wide */
+.entry-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .entry-config { grid-template-columns: 1fr; }
+}
+.entry-table-wrap { overflow-x: auto; }
+.entry-table { width: 100%; border-collapse: collapse; }
+.entry-table thead th {
+  padding: 14px 14px;
+  text-align: left;
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-2xs);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  white-space: nowrap;
+}
+.entry-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.035); }
+.entry-table tbody tr:hover { background: rgba(244,198,81,0.025); }
+.entry-table tbody td { padding: 10px 14px; font-size: var(--text-lg); vertical-align: middle; }
+.entry-input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-md);
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  min-width: 80px;
+}
+.entry-input:focus { border-color: var(--accent); }
+.entry-input.filled { border-color: rgba(127,212,147,0.45); background: rgba(127,212,147,0.06); }
+.entry-input.warn   { border-color: rgba(244,198,81,0.55); background: rgba(244,198,81,0.07); }
+.entry-input.error  { border-color: rgba(239,106,96,0.5);  background: rgba(239,106,96,0.06); }
+.entry-product-name { font-weight: 500; font-size: var(--text-lg); white-space: nowrap; }
+.entry-last-price { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted); }
+.entry-delta { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--accent); margin-top: 4px; letter-spacing: 0.02em; }
+/* Thin-liquidity note under a flagged product's Last Price: the trend/avg/low spread */
+.entry-thin { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--accent); margin-top: 4px; letter-spacing: 0.02em; white-space: nowrap; }
+.entry-thin .thin-flag { color: var(--accent2); }
+/* Price-lock toggle (per row) — set the price by hand, daily job leaves it alone */
+.lock-btn { background: none; border: none; color: var(--muted); cursor: pointer; padding: 4px; margin: -4px; border-radius: var(--radius-sm); line-height: 1; transition: color 0.15s; }
+.lock-btn:hover { color: var(--text); }
+.lock-btn.is-locked { color: var(--accent); }
+.row-locked .entry-last-price { color: var(--accent); }
+/* Data-quality warnings strip (snapshot gaps, type outliers) — hidden when clean */
+.entry-quality { display: none; padding: 12px var(--pad-x) 0; }
+.entry-quality.has-warnings { display: block; }
+.entry-quality .q-line { font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--accent); margin-bottom: 5px; letter-spacing: 0.02em; line-height: 1.5; }
+
+.add-product-panel { display: flex; flex-direction: column; gap: 18px; }
+.field-group { display: flex; flex-direction: column; gap: 7px; }
+.field-label { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; }
+.field-input {
+  background: var(--bg3);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: var(--text-lg);
+  padding: 10px 14px;
+  outline: none;
+  transition: border-color 0.2s var(--ease);
+  width: 100%;
+}
+.field-input:focus { border-color: var(--accent); }
+.field-select {
+  background: var(--bg3);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-md);
+  padding: 10px 14px;
+  outline: none;
+  cursor: pointer;
+  width: 100%;
+}
+.field-select:focus { border-color: var(--accent); }
+.add-btn {
+  padding: 12px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--accent);
+  background: linear-gradient(120deg, var(--accent-hi), var(--accent));
+  color: var(--on-accent);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  /* Named properties, not `all` — see .pill. */
+  transition: filter 0.25s var(--ease), transform 0.25s var(--ease);
+  width: 100%;
+}
+.add-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.export-btn {
+  padding: 11px 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(127,212,147,0.5);
+  background: transparent;
+  color: var(--accent4);
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-md);
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  /* Named properties, not `all` — see .pill. */
+  transition: color 0.25s var(--ease), background 0.25s var(--ease);
+  width: 100%;
+  margin-top: 4px;
+}
+.export-btn:hover { background: var(--accent4); color: var(--on-accent4); }
+.entry-date-display {
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm);
+  color: var(--accent);
+  padding: 7px 14px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(244,198,81,0.22);
+  border-radius: var(--radius-pill);
+  text-align: center;
+}
+.entry-progress {
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-align: center;
+  margin-top: 4px;
+}
+.entry-progress span { color: var(--accent4); font-weight: 500; }
+.entry-progress.incomplete span { color: var(--accent); }
+.entry-tools { display: flex; gap: 6px; margin-top: 2px; }
+.entry-tool-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+  cursor: pointer;
+  letter-spacing: 0.03em;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.entry-tool-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.16); }
+.entry-tool-btn:disabled { opacity: 0.4; cursor: default; }
+.entry-tool-btn:disabled:hover { color: var(--muted); border-color: var(--border); }
+.remove-row-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: var(--text-xl);
+  padding: 2px 6px;
+  border-radius: 6px;
+  transition: color 0.2s var(--ease);
+  line-height: 1;
+}
+.remove-row-btn:hover { color: var(--accent2); }
+
+/* ── Portfolio (signed-in only) ── */
+.portfolio-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px;
+  padding: 20px var(--pad-x-tile); border-bottom: 1px solid var(--border);
+}
+.portfolio-tile {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 14px var(--pad-x-tile);
+}
+.portfolio-tile .lbl {
+  font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 8px;
+}
+.portfolio-tile .val { font-family: 'Bebas Neue', sans-serif; font-size: var(--display-lg); color: var(--text); line-height: 1; }
+.portfolio-tile .sub { font-family: 'DM Mono', monospace; font-size: var(--text-sm); margin-top: 6px; }
+.portfolio-editor {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 12px var(--pad-x); border-bottom: 1px solid var(--border);
+}
+.portfolio-editor .field-select { max-width: 260px; }
+.portfolio-editor .field-input { max-width: 140px; }
+/* Holdings add editor — a compact search + small numeric fields aligned in
+   one flexible row (product grows; qty/cost stay narrow). Smaller field type
+   than the default so the row reads as a control strip, not headline inputs. */
+.pe-holdings .field-input, .pe-holdings .field-select { font-size: var(--text-md); padding: 8px 12px; min-width: 0; }
+.pe-holdings .pe-product { flex: 1 1 200px; min-width: 140px; max-width: none; }
+.pe-holdings .pe-qty { flex: 0 0 62px; max-width: 62px; text-align: center; font-size: var(--text-sm); padding: 8px 8px; }
+.pe-holdings .pe-cost { flex: 0 0 118px; max-width: 118px; }
+.pe-holdings .pe-atype { flex: 0 0 158px; max-width: 158px; }   /* alert type select */
+.pe-holdings .add-btn { width: auto; flex: 0 0 auto; }
+/* Number spinners add width and clutter here — the fields are small on purpose. */
+.pe-holdings input[type=number]::-webkit-inner-spin-button,
+.pe-holdings input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.pe-holdings input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.portfolio-cancel-btn {
+  padding: 10px 16px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  font-family: 'DM Mono', monospace; font-size: var(--text-sm); cursor: pointer;
+  letter-spacing: 0.04em; transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.portfolio-cancel-btn:hover { color: var(--text); border-color: rgba(255,255,255,0.16); }
+.portfolio-edit-btn {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: var(--text-lg); padding: 6px 8px; border-radius: 6px; line-height: 1;
+  transition: color 0.2s var(--ease);
+}
+.portfolio-edit-btn:hover { color: var(--accent3); }
+.portfolio-error {
+  font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--accent2);
+  padding: 10px var(--pad-x) 0; display: none;
+}
+.portfolio-remove-btn {
+  background: none; border: none; color: var(--muted); cursor: pointer;
+  font-size: var(--text-xl); padding: 6px 8px; border-radius: 6px; line-height: 1;
+  transition: color 0.2s var(--ease);
+}
+.portfolio-remove-btn:hover { color: var(--accent2); }
+.portfolio-sell-btn {
+  background: none; border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  font-family: 'DM Mono', monospace; font-size: var(--text-xs); text-transform: uppercase;
+  letter-spacing: 0.06em; padding: 5px 10px; border-radius: var(--radius-pill); line-height: 1;
+  transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+.portfolio-sell-btn:hover { color: var(--accent); border-color: var(--accent); }
+.portfolio-empty {
+  padding: 26px var(--pad-x); color: var(--muted); font-family: 'DM Mono', monospace;
+  font-size: var(--text-md); text-align: center;
+}
+
+/* ── Holdings as cards (responsive grid: 1-up on a phone, more on a wide
+   screen). Each card carries the same figures as the old table row, with the
+   value as the hero figure and a fair-price chip. ── */
+.holding-grid {
+  /* min(280px, 100%) so a phone narrower than the card doesn't force a 280px
+     track (which overflowed the viewport on small screens). */
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 14px; padding: 20px var(--pad-x-tile);
+}
+.holding-grid .portfolio-empty { grid-column: 1 / -1; padding: 20px; }
+/* The "show most valuable only" footer, in the expanded grid, spans all tracks. */
+.holding-grid > .mv-toggle { grid-column: 1 / -1; }
+.holding-card {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 16px var(--pad-x-tile); display: flex; flex-direction: column; gap: 14px;
+  min-width: 0; /* a grid item defaults to min-width:auto; keep long figures from widening the track */
+}
+.holding-logo { height: 26px; width: auto; max-width: 150px; object-fit: contain; display: block; }
+.holding-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.holding-id { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; }
+.holding-name { color: var(--text); font-size: var(--text-lg); font-weight: 500; max-width: 100%; }
+.holding-name:hover { color: var(--accent); }
+.holding-chip {
+  flex: none; font-family: 'DM Mono', monospace; font-size: var(--text-2xs);
+  text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; margin-top: 2px;
+}
+.holding-figures { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.holding-lbl {
+  font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px;
+}
+.holding-value { font-family: 'Bebas Neue', sans-serif; font-size: var(--display-sm); color: var(--text); line-height: 1; }
+.holding-pnl { text-align: right; font-family: 'DM Mono', monospace; }
+.holding-pnl-num { font-size: var(--text-lg); }
+.holding-pnl-pct { font-size: var(--text-xs); margin-top: 2px; }
+.holding-mom {
+  display: flex; gap: 16px; flex-wrap: wrap;
+  font-family: 'DM Mono', monospace; font-size: var(--text-xs);
+}
+.holding-mom .mom-lbl { color: var(--muted); }
+.holding-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-top: 1px solid var(--hairline); padding-top: 12px;
+}
+.holding-meta {
+  font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted);
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.holding-actions { display: flex; gap: 4px; flex: none; }
+
+/* ── Condensed "Most Valuable" list (Holdings default when >4 holdings) ──
+   A large portfolio would otherwise bury the sections below, so the grid
+   collapses to a compact drill-down list of the top few by value. */
+.holding-grid.mv-collapsed { display: block; padding: 8px 0 0; }
+.mv-head {
+  font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.12em; padding: 4px var(--pad-x-tile) 8px;
+}
+.mv-list { display: flex; flex-direction: column; }
+/* .mv-row reuses the .row-open JS hook + hit-area; overrides its text layout. */
+.mv-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 12px var(--pad-x-tile); margin: 0;
+  overflow: visible; white-space: normal;
+  border-top: 1px solid var(--hairline);
+  transition: background 0.2s var(--ease);
+}
+.mv-row:first-child { border-top: 0; }
+.mv-row:hover { background: var(--accent-soft); }
+.mv-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mv-name {
+  color: var(--text); font-size: var(--text-md); font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+}
+.mv-sub {
+  font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.06em;
+}
+.mv-fig { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.mv-value { font-family: 'DM Mono', monospace; font-size: var(--text-md); color: var(--text); }
+.mv-gain { font-family: 'DM Mono', monospace; font-size: var(--text-xs); }
+
+/* ── Welcome hover affordance ── */
+#tab-welcome .panel[onclick] { transition: transform 0.35s var(--ease), border-color 0.35s var(--ease); }
+#tab-welcome .panel[onclick]:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.14); }
