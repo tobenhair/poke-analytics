@@ -765,6 +765,16 @@ around it.
 Items are tagged **Bug** (something is wrong today), **Fix** (something is
 right but poorly built) or **Feature** (something new).
 
+- **Split `index.html` into modules (no build step).** *(Fix — in progress.)*
+  The one ~10,400-line file carries rules that exist only because everything
+  shares one scope (code must sit above `INIT`; every render function wired into
+  two lists; state reassignable from anywhere). Split into `css/` and native ES
+  modules under `js/` — one state object, one render list, one entry point — with
+  no build step and no user-visible change. Plan and phases:
+  `IMPLEMENTATION.md` item 17. **Phase 0 done**: the checkers, the offline-cache
+  invariants and `scale:measure` read the split files, and `npm run style:diff`
+  proves each move leaves every computed style unchanged.
+
 - **Non-linear fair-price curve — investigated; keep linear.** *(Investigate →
   decided.)* The fair price inverts a **linear** OLS fit of SV/Booster vs age
   (`linearFit` → `expectedSvPerBooster` → `fairPrice` in `metrics.js`); the

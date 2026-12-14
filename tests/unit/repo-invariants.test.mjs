@@ -11,9 +11,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { appFiles } from '../../scripts/app-files.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(join(root, p), 'utf8');
@@ -57,4 +58,65 @@ test('the Supabase config placeholders are either all blank or all filled', () =
     `SUPABASE_CONFIG is half-filled (url: ${url ? 'set' : 'blank'}, anonKey: ${anonKey ? 'set' : 'blank'}). ` +
     'Fill both to enable cloud mode, or blank both for the static/xlsx deployment.',
   );
+});
+
+// ── The split-out app files (css/, js/) — see IMPLEMENTATION.md ──
+// index.html is being split into css/*.css and js/**/*.js. Two silent failures
+// come with that, and both are asserted here:
+//   • a file missing from the service worker's precached SHELL works online and
+//     breaks only for an offline / installed-app user, who can't report it;
+//   • a file nothing loads (no <link>, no import) is dead weight that looks live.
+
+// The precached shell list, read out of sw.js.
+function swShell() {
+  const block = read('sw.js').match(/const SHELL = \[([\s\S]*?)\];/);
+  assert.ok(block, 'could not find `const SHELL = [ … ];` in sw.js');
+  return [...block[1].matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1].replace(/^\.\//, ''));
+}
+
+test('the service worker precaches every app file, and only files that exist', () => {
+  const shell = swShell();
+  const { css, js } = appFiles(root);
+  for (const f of ['index.html', 'metrics.js', ...css, ...js]) {
+    assert.ok(shell.includes(f),
+      `sw.js SHELL is missing "./${f}" — the app would load online but break offline. ` +
+      'Add it, and bump CACHE in sw.js so installed apps pick up the new list.');
+  }
+  for (const f of shell.filter((f) => f !== '')) {
+    assert.ok(existsSync(join(root, f)), `sw.js SHELL lists "./${f}", which does not exist — install would fail`);
+  }
+});
+
+// Relative import specifiers in a JS (or inline-module) source.
+const importsOf = (src) => [
+  ...src.matchAll(/\b(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]/g),
+  ...src.matchAll(/\bimport\s*['"](\.{1,2}\/[^'"]+)['"]/g),
+  ...src.matchAll(/\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g),
+].map((m) => m[1]);
+
+test('every css/ and js/ file is loaded by the page, and every import resolves', () => {
+  const html = read('index.html');
+  const { css, js } = appFiles(root);
+
+  const linked = [...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["']/g)]
+    .map((m) => m[1].replace(/^\.\//, ''));
+  for (const f of css) assert.ok(linked.includes(f), `${f} exists but index.html has no <link rel="stylesheet" href="${f}">`);
+
+  // Walk the module graph from index.html: <script src> plus the inline
+  // modules' own imports, then each file's relative imports.
+  const seen = new Set();
+  const queue = [
+    ...[...html.matchAll(/<script\b[^>]*type=["']module["'][^>]*src=["']([^"']+)["']/g)].map((m) => m[1].replace(/^\.\//, '')),
+    ...[...html.matchAll(/<script\b[^>]*type=["']module["'][^>]*>([\s\S]*?)<\/script>/g)]
+      .flatMap((m) => importsOf(m[1]).map((s) => posix.normalize(s))),
+  ];
+  while (queue.length) {
+    const f = queue.shift();
+    if (seen.has(f)) continue;
+    assert.ok(existsSync(join(root, f)), `"${f}" is imported but does not exist`);
+    seen.add(f);
+    const base = posix.dirname(f);
+    for (const spec of importsOf(read(f))) queue.push(posix.normalize(posix.join(base, spec)));
+  }
+  for (const f of js) assert.ok(seen.has(f), `${f} exists but nothing imports it (not reachable from index.html)`);
 });

@@ -199,6 +199,8 @@ docs/architecture.svg    One-picture overview of how the app fits together
 docs/architecture.mmd    …and the Mermaid source it is rendered from
 scripts/validate-workbook.mjs  Checks the workbook matches the required format
                          (plus advisory data-quality warnings)
+scripts/app-files.mjs          The list of app source files (index.html, css/, js/)
+                         the checkers and tools below read
 scripts/check-dead-code.mjs    Flags unused CSS rules, element IDs and functions
 scripts/check-design-tokens.mjs  Flags colours and font sizes that bypass the
                          design tokens (the drift a reviewer can't see)
@@ -206,6 +208,8 @@ scripts/gen-scale-fixture.mjs  Generates a large, contract-valid workbook for
                          performance measurement (deterministic, dev-only)
 scripts/measure-scale.mjs      Measures the board and charts at catalogue scale
                          (dev-only tool, deliberately not part of `npm test`)
+scripts/style-diff.mjs         Compares every element's computed style against a
+                         git ref — proves a refactor changed nothing visible
 scripts/gen-pwa-icons.mjs      Rasterises the logo mark into the PWA PNG icons
                          (dev-only tool; re-run and commit when the mark changes)
 scripts/export-backup.mjs      Service-role backup: a re-importable .xlsx of

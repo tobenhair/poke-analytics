@@ -8,13 +8,17 @@
 //
 // Method (the cheapest honest one):
 //   1. Generate contract-valid fixtures with scripts/gen-scale-fixture.mjs.
-//   2. Serve a temp directory holding index.html + metrics.js + the fixture
-//      renamed to pokemon_data.xlsx, so the real page loads the real way.
-//   3. Patch the served index.html to (a) blank SUPABASE_CONFIG — forcing the
+//   2. Serve a temp directory holding the app (index.html, metrics.js and any
+//      css/ + js/ files — scripts/app-files.mjs) + the fixture renamed to
+//      pokemon_data.xlsx, so the real page loads the real way.
+//   3. Patch the served copy to (a) blank SUPABASE_CONFIG — forcing the
 //      static/xlsx path, exactly as tests/smoke.spec.mjs does — and (b) wrap the
 //      render functions with performance.now() timers that push into
-//      window.__perf. The wrappers rename the original declaration and shadow
-//      it; both hoist, so injecting at the top of the module is enough.
+//      window.__perf. Each wrapper goes into whichever file declares the
+//      function (index.html's main module or a js/ module): the original is
+//      renamed and the wrapper takes its name — and its `export`, if it had one
+//      — so callers in every module reach the timed version. Function
+//      declarations hoist, so injecting at the top of the file is enough.
 //   4. Drive interactions *in-page* (the click is dispatched inside
 //      page.evaluate and timed there), so a measurement is the handler's real
 //      synchronous cost and not Playwright's round-trip latency.
@@ -35,7 +39,7 @@
 
 import { chromium } from '@playwright/test';
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname, extname } from 'node:path';
@@ -58,12 +62,13 @@ const MATRIX  = String(arg('matrix', '36x24,200x24,400x24,36x120,36x365,400x365'
 const REPEATS = parseInt(arg('repeats', '5'), 10);
 const JSON_OUT = arg('json', null);
 
-// Functions worth timing individually. All are module-scoped declarations in
-// index.html, each declared exactly once (asserted below — a rename upstream
-// must fail loudly here rather than silently measuring nothing).
+// Functions worth timing individually. Each is a module-scoped declaration in
+// index.html or a js/ module, declared exactly once across the app (asserted
+// below — a rename upstream must fail loudly here rather than silently
+// measuring nothing).
 const TIMED = [
-  'applyNewData', 'recomputeFit', 'updateKPIs', 'updateTable', 'updateTopPicks',
-  'renderSVBChart', 'renderScatterChart', 'renderRelativeValue', 'renderMomentum',
+  'applyNewData', 'recomputeFit', 'updateKPIs', 'updateTable', 'renderOverview',
+  'renderBoardLensChart', 'renderScatterChart', 'renderRelativeValue', 'renderMomentum',
   'initScenario', 'renderPortfolio', 'renderAlerts', 'updateLastUpdated',
   'openDrill', 'renderEntryTable',
 ];
@@ -72,41 +77,52 @@ const TIMED = [
 // outages) out of the measurements.
 const { routeLocalLibs } = await import(join(root, 'tests/local-cdn.mjs'));
 
-// ── Patch index.html: static mode + timing wrappers ──
-function patchIndex(html) {
-  let out = html
+// ── Patch the app: static mode + timing wrappers ──
+// `files` maps repo-relative path → text for every app file; returns the patched
+// map. The config is blanked in index.html; each TIMED function is wrapped in
+// the one file that declares it.
+const { appFiles } = await import('./app-files.mjs');
+function patchApp(files) {
+  const out = { ...files };
+  out['index.html'] = out['index.html']
     .replace(/url:\s*'[^']*'/, "url: ''")
     .replace(/anonKey:\s*'[^']*'/, "anonKey: ''");
 
+  const wrappersByFile = {};
   for (const fn of TIMED) {
-    const decl = `function ${fn}(`;
-    const count = out.split(decl).length - 1;
-    if (count !== 1) {
-      throw new Error(`Expected exactly one "${decl}" declaration in index.html, found ${count}. ` +
+    const decl = new RegExp(`(^|\\n)([ \\t]*)(export\\s+)?(async\\s+)?function ${fn}\\(`, 'g');
+    const hits = Object.keys(out).filter((p) => p.endsWith('.html') || p.endsWith('.js'))
+      .flatMap((p) => [...out[p].matchAll(decl)].map((m) => ({ p, m })));
+    if (hits.length !== 1) {
+      throw new Error(`Expected exactly one "function ${fn}(" declaration in the app, found ${hits.length}. ` +
         `The function was renamed or removed — update TIMED in scripts/measure-scale.mjs.`);
     }
-    out = out.replace(decl, `function __orig_${fn}(`);
+    const [{ p, m }] = hits;
+    const exported = !!m[3];
+    out[p] = out[p].replace(m[0], `${m[1]}${m[2]}${m[4] || ''}function __orig_${fn}(`);
+    (wrappersByFile[p] ||= []).push(
+      `${exported ? 'export ' : ''}function ${fn}(...a){const t0=performance.now();try{return __orig_${fn}.apply(this,a);}` +
+      `finally{window.__perf.push({fn:${JSON.stringify(fn)},ms:performance.now()-t0});}}`);
   }
 
-  const wrappers = TIMED.map((fn) => (
-    `function ${fn}(...a){const t0=performance.now();try{return __orig_${fn}.apply(this,a);}` +
-    `finally{window.__perf.push({fn:${JSON.stringify(fn)},ms:performance.now()-t0});}}`
-  )).join('\n');
-
-  // Injected at the top of the main module. Function declarations hoist, so the
-  // wrapper and the renamed original are both defined before any call site.
-  const marker = '<script type="module">';
-  const at = out.indexOf(marker);
-  if (at < 0) throw new Error('Could not find the main <script type="module"> in index.html');
-  return out.slice(0, at + marker.length) +
-    `\n/* injected by scripts/measure-scale.mjs */\nwindow.__perf = window.__perf || [];\n${wrappers}\n` +
-    out.slice(at + marker.length);
+  const header = (ws) => `\n/* injected by scripts/measure-scale.mjs */\nwindow.__perf = window.__perf || [];\n${ws.join('\n')}\n`;
+  for (const [p, ws] of Object.entries(wrappersByFile)) {
+    if (p.endsWith('.html')) {
+      const marker = '<script type="module">';
+      const at = out[p].indexOf(marker);
+      if (at < 0) throw new Error(`Could not find the main <script type="module"> in ${p}`);
+      out[p] = out[p].slice(0, at + marker.length) + header(ws) + out[p].slice(at + marker.length);
+    } else {
+      out[p] = header(ws) + out[p];   // import declarations hoist, so prepending is safe
+    }
+  }
+  return out;
 }
 
 // ── Tiny static server over a directory ──
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 function serve(dir) {
@@ -249,7 +265,14 @@ async function measureCell(browser, workdir, cell) {
 // ── Main ──
 const workdir = mkdtempSync(join(tmpdir(), 'poke-scale-'));
 copyFileSync(join(root, 'metrics.js'), join(workdir, 'metrics.js'));
-writeFileSync(join(workdir, 'index.html'), patchIndex(readFileSync(join(root, 'index.html'), 'utf8')));
+{
+  const { html, css, js } = appFiles(root);
+  const src = Object.fromEntries([html, ...css, ...js].map((p) => [p, readFileSync(join(root, p), 'utf8')]));
+  for (const [p, text] of Object.entries(patchApp(src))) {
+    mkdirSync(dirname(join(workdir, p)), { recursive: true });
+    writeFileSync(join(workdir, p), text);
+  }
+}
 
 const browser = await chromium.launch(
   process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : {},
@@ -283,7 +306,7 @@ const cell = (r, fns) => {
   const { ms, calls } = loadStat(r, fns);
   return ms == null ? '—' : `${fmt(ms)}${calls > 1 ? ` (${calls}×)` : ''}`;
 };
-const CHART_FNS = ['renderSVBChart', 'renderScatterChart', 'renderRelativeValue', 'renderMomentum'];
+const CHART_FNS = ['renderBoardLensChart', 'renderScatterChart', 'renderRelativeValue', 'renderMomentum'];
 
 console.log(`\n## Cold load (ms; N products × M snapshots)\n`);
 console.log('| Cell | Cadence | Rows | Nav → board | applyNewData¹ | updateTable | charts² |');
@@ -293,7 +316,7 @@ for (const r of results) {
     `${cell(r, ['updateTable'])} | ${cell(r, CHART_FNS)} |`);
 }
 console.log('\n¹ inclusive — contains the render calls it makes, so columns overlap and must not be summed.');
-console.log('² renderSVBChart + renderScatterChart + renderRelativeValue + renderMomentum. "(n×)" = calls during load');
+console.log('² renderBoardLensChart + renderScatterChart + renderRelativeValue + renderMomentum. "(n×)" = calls during load');
 console.log('  (INIT renders the fallback data first, then applyNewData re-renders the workbook).\n');
 console.log(`## Interactions (median of ${REPEATS}, ms; includes a forced style+layout flush)\n`);
 

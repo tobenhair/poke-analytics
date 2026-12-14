@@ -492,6 +492,119 @@ their plans are deleted per the rule below, and what they built is documented in
 explainers*. The remaining items in this theme are the visual-consistency fixes
 from `docs/visual-design-review.md` and the larger restructure work below.
 
+## NOW — maintainability
+
+### 17. Split `index.html` into modules (no build step)
+
+**Why.** `index.html` is ~10,400 lines in three layers: ~2,200 lines of CSS, ~1,500
+of markup and one ~6,400-line `<script type="module">` with ~130 top-level
+variables and ~230 functions. Several of `CLAUDE.md`'s rules exist only because
+everything shares one file and one scope: code must sit above the `INIT` block or
+it throws (this broke the drill-down once); every render function must be wired
+into both `INIT` and `applyNewData()`; shared state (`activeType`,
+`selectedProducts`, …) can be reassigned from anywhere. Splitting removes those
+traps instead of relocating them.
+
+**Constraints.** Still **no build step and no framework** — native ES modules,
+which already work because the app must be served over HTTP; deploying stays
+"commit the files". **No user-visible change**: same element IDs and behaviour,
+and the full suite green after every phase. `metrics.js` stays where it is (it is
+already the model for the rest).
+
+**Target layout.**
+
+```
+index.html              markup + the Supabase config, early error buffer and splash scripts
+css/
+  tokens.css            :root design tokens
+  base.css              reset, type, header, tab bar
+  components.css        panels, pills, tables, badges, buttons, dialogs
+  features.css          board, charts, portfolio, drill-down, demo, news
+  responsive.css        the 680px / 460px blocks (kept last — cascade order unchanged)
+js/
+  app.js                the only entry point: start-up, data reload, one render list, boot()
+  core/state.js         ALL mutable app state, in one exported object
+  core/sample-data.js   the hardcoded fallback (products / historicalData / histDates)
+  core/format.js        money, fmt, dates, escHtml, safeUrl
+  core/fx.js            currency rates
+  core/palette.js       COLOR, alpha, category colours
+  core/overlays.js      openOverlay / closeOverlay / focus trap
+  charts/time-axis.js   timePoints, timeXScale, range pills
+  charts/zoom.js        enlarged view + phone landscape
+  charts/compare.js     §03 / §04 comparison views
+  charts/scatter.js
+  analysis/overview.js  Where to start
+  analysis/board.js     the three lenses, tree, Top-N
+  analysis/filters.js   facets, saved views, the cross-filter selection
+  drill/drill.js        drill-down + what-if
+  portfolio/            holdings, value chart, balancer, ledger, alerts
+  entry/data-entry.js   Data Entry + xlsx export
+  data/xlsx.js          parseXlsx
+  cloud/                Supabase load/save, auth, news, demo, error + analytics beacons, backup
+  ui/                   tab switching, collapsible explainers
+```
+
+**Design rules (the maintainability wins, not just shorter files).**
+1. **State in one place.** ES modules can't share a reassignable `let` across
+   files, so every piece of mutable state moves into one exported `state` object
+   (`activeType = x` → `state.activeType = x`): one file lists everything the app
+   remembers, and every write is greppable. Chart instances stay private to the
+   module that draws them, with a getter where another module needs them (the
+   zoom sources, the range pills).
+2. **One render list.** `app.js` owns a single ordered list used by both start-up
+   and `applyNewData()` — the "wired into both" rule becomes structurally true.
+3. **No load-order traps.** Only `app.js` runs code at module evaluation; every
+   other module only *declares*. The "keep this above INIT" rules go away.
+4. **Explicit dependencies.** `core/` imports nothing from features; features
+   import `core/`. Feature-to-feature calls (the selection refreshing the
+   charts, …) are made at event time, never at evaluation, so ES-module cycles
+   are harmless — and the rule is written at the top of `app.js`.
+5. **No inline handlers.** The three `onclick=` attributes on the Welcome cards
+   move into JS, so markup and behaviour are fully separate.
+
+**Phases — one PR each, green before the next.**
+
+- **Phase 0 — make the tooling multi-file (no app code moves).** *Done in the PR
+  that adds this section.* `scripts/app-files.mjs` lists the app's files
+  (`index.html` + `css/**/*.css` + `js/**/*.js`); `check:design-tokens` and
+  `check:dead-code` read all of them (the dead-code checker now also sees
+  `export`/`async` functions and ignores import/export lists, so an imported but
+  never-called function is still reported); `repo-invariants.test.mjs` fails if
+  a `css/`/`js/` file is missing from the service worker's precached `SHELL`, if
+  a `SHELL` entry doesn't exist, or if a file is neither `<link>`ed nor reachable
+  through imports from `index.html`; `scale:measure` copies the whole app and
+  wraps each timed function in whichever file declares it (and its stale
+  `updateTopPicks`/`renderSVBChart` names were fixed); and **`npm run
+  style:diff`** (`scripts/style-diff.mjs`) is the visual guard for the moves —
+  it serves a base git ref beside the working tree and compares every element's
+  computed style across each tab, the expanded board, the drill-down and the
+  enlarged chart at desktop and phone sizes (computed styles, not pixels: fonts
+  render differently on CI and dev machines, and a style diff names the property
+  that changed).
+- **Phase 1 — CSS out.** Cut the `<style>` block into the five `css/` files *in
+  its current order* (so the cascade is untouched), add them to `sw.js` `SHELL`
+  and bump `CACHE`. Done = `style:diff` against the pre-split `main` is clean.
+  Re-homing rules into better files comes later, as separate small changes.
+- **Phase 2 — core modules.** `state.js` (+ the `state.` renames), `sample-data.js`,
+  format / fx / palette / overlays, and the chart helpers. The largest but most
+  mechanical diff.
+- **Phase 3 — features, one module per commit,** in this order: Data Entry,
+  portfolio, cloud, drill-down, analysis — full suite after each.
+- **Phase 4 — `app.js` and cleanup.** The single render list; remove the inline
+  `onclick=`s and the "above INIT" rules; rewrite `CLAUDE.md`'s architecture
+  notes as a file map; update `README.md` (project layout) and
+  `docs/architecture.mmd`/`.svg`.
+
+**Verification for every phase.** `npm test` (unit, validate, dead-code,
+design-tokens, e2e), `npm run style:diff` clean against the previous phase's
+`main`, `npm run scale:measure` cold load within noise of the previous run (≈30
+module requests replace one file; add `<link rel="modulepreload">` for the
+module graph if it isn't), and the tabs driven by hand.
+
+**Risks.** Big but low-risk diffs (mostly verbatim moves — hence `style:diff`
+and the e2e suite). Other work touching `index.html` mid-refactor will conflict,
+so run the phases in one focused stretch.
+
 ## THEN — design & usability
 
 Ordered as the **expert UX & accessibility review** recommended
