@@ -1131,6 +1131,35 @@ stance). What still stands unbuilt:
     the catalogue total + the Sum/Average toggle, on top of machinery the era/set
     roll-up already ships.
 
+- **A sealed Pokémon index — one number for the whole market.** *(Feature —
+  define first, then build.)* A single headline line, like a stock index, that
+  answers "is sealed Pokémon up or down this week, month or year?" without
+  reading per-product charts. It differs from the summed totals above: a plain
+  sum jumps whenever a product is added to the catalogue or gets its first
+  price, so it can't show the trend honestly. An index is **chain-linked**: each
+  day's move is measured only across products priced on both days, so a new
+  listing doesn't move it.
+  - **Define (decide and write down before building):** what's included (sealed
+    products only, via `analysisProducts()`: loose packs excluded, and possibly a
+    minimum liquidity filter so thin listings don't swing it); how products are
+    weighted (equal-weighted, where every product counts the same, vs
+    value-weighted, where expensive boxes count more; the leading idea is
+    equal-weighted, so a few vintage boxes don't dominate); the base, **100 on
+    2026-08-01**, the first day of daily ingestion; whether it tracks price,
+    Set Value or both (price is the headline); and how a missing day is handled
+    (carry the last price forward, or skip the product that day).
+  - **Sub-indices** from the same function: per product type
+    (Box / ETB / Bundle / Collection) and per era, so "Booster boxes +4% this
+    month, ETBs flat" reads at a glance.
+  - **Build:** a pure, unit-tested `sealedIndex(products, historicalData,
+    histDates, opts)` in `metrics.js`. Shown as one time-series chart with the
+    existing range pills, the expand button and the 1d / 7d / 30d change, near
+    the top of Analysis or on Welcome (placement decided with `design-review`),
+    with a short "how the index is built" section in the methodology dialog. It
+    is a **percentage, so it doesn't change with the display currency**.
+    Honest framing: it's a market-trend indicator, not a buy signal for any one
+    product.
+
 ## The sell side — knowing when to exit
 
 *(Feature cluster — ✅ **all shipped**.)* The tool used to answer only one half
