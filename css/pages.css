@@ -1,0 +1,281 @@
+/* Pages — admin gating, auth + account menu, header controls, Welcome, steps, glossary, the pre-login demo. Loaded after responsive.css: it was after it in the original single stylesheet, and its own breakpoints sit beside the rules they adjust.
+   Part of the stylesheet split out of index.html; the <link> order in index.html
+   is the cascade order — do not reorder. */
+
+/* ── Admin-only UI (Data Entry, cloud save) ──
+   Hidden by default so regular visitors never see it; revealed only when
+   <html> carries .is-admin (set by the ?admin gate in <head>). The safe
+   default is "hidden", so the admin UI never flashes for visitors. */
+html:not(.is-admin) .admin-only { display: none !important; }
+
+/* ── Supabase auth UI ──
+   .sb-only elements (sign-out button, cloud-save button) appear only when
+   cloud sync is enabled AND a user is signed in (<html> carries .sb-authed).
+   Kept hidden by default so nothing flashes in the plain static mode. */
+html:not(.sb-authed) .sb-only { display: none !important; }
+.auth-field { margin-bottom: 12px; }
+.auth-btn {
+  width: 100%; padding: 10px 16px; border-radius: var(--radius-sm); cursor: pointer;
+  font-family: 'DM Mono', monospace; font-size: var(--text-md); letter-spacing: 0.03em;
+  border: 1px solid var(--border); background: var(--accent); color: var(--on-accent);
+  transition: filter 0.15s, border-color 0.15s;
+}
+.auth-btn:hover { filter: brightness(1.08); }
+.auth-btn.secondary { background: transparent; color: var(--muted); }
+.auth-btn.secondary:hover { border-color: var(--accent); color: var(--text); }
+/* Destructive confirm (delete account). Disabled until the email is typed. */
+.auth-btn-danger { background: var(--accent2); color: var(--on-accent); }
+.auth-btn-danger:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+/* Text-weight action: a real button that carries no button weight. Started
+   life scoped to the sign-in dialog's "Forgot your password?" — recovering an account is
+   not a third equal choice beside Sign in and Create an account — and the
+   demo page's two explainer links want exactly the same treatment, so the
+   name lost its auth- prefix rather than growing a near-identical twin.
+   inline-flex + min-height keeps it over the 24px target floor (WCAG 2.5.8). */
+.text-link {
+  display: inline-flex; align-items: center; min-height: 24px;
+  background: none; border: 0; padding: 4px;
+  color: var(--muted); font-family: 'DM Mono', monospace;
+  font-size: var(--text-sm); letter-spacing: 0.03em; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+  transition: color 0.15s;
+}
+.text-link:hover { color: var(--accent); }
+
+.auth-signout {
+  background: transparent; border: 1px solid var(--border); border-radius: 6px;
+  color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-xs);
+  padding: 4px 10px; cursor: pointer; transition: border-color 0.15s, color 0.15s;
+}
+.auth-signout:hover { border-color: var(--accent2); color: var(--text); }
+
+/* Compact header controls: the currency picker + the account icon sit in one
+   right-aligned row. */
+.header-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+/* Currency picker shows just the active symbol, so it sizes to content — no
+   fixed max-width, tighter padding than the analytical selects. */
+.currency-select { max-width: none; width: auto; padding: 6px 10px; text-align: center; }
+/* Icon-only buttons (the account trigger): a square ≥24px hit target with a
+   centred icon and a neutral (gold) hover, not the destructive red the shared
+   .auth-signout hover carries. */
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; padding: 0; border-radius: var(--radius-pill);
+}
+.icon-btn .icon { width: 18px; height: 18px; }
+.icon-btn:hover { border-color: rgba(244,198,81,0.5); color: var(--accent); }
+
+/* ── Account profile menu (a disclosure, not a modal) ── */
+.profile-wrap { position: relative; }
+.profile-menu {
+  position: absolute; top: calc(100% + 6px); right: 0;
+  z-index: 200;               /* above the sticky .tab-bar (50), below overlays (900+) */
+  min-width: 200px; max-width: 80vw;
+  display: flex; flex-direction: column; gap: 4px; text-align: left;
+  /* A SOLID surface — `--elev` is a box-shadow token, so the old
+     `background: var(--elev)` was invalid and left the menu transparent,
+     showing the (translucent, frosted) tab-bar straight through it. */
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.profile-email {
+  font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted);
+  padding: 2px 8px 8px; border-bottom: 1px solid var(--hairline);
+  word-break: break-all; margin-bottom: 4px;
+}
+.profile-menu-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  background: transparent; border: 0; border-radius: var(--radius-sm);
+  color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-xs);
+  padding: 8px; text-align: left; cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.profile-menu-item:hover { color: var(--text); background: var(--card); }
+/* Destructive action — red, set apart from the neutral items above it. */
+.profile-menu-danger { color: var(--accent2); border-top: 1px solid var(--hairline); margin-top: 2px; padding-top: 10px; }
+.profile-menu-danger:hover { color: var(--accent2); background: rgba(232, 71, 63, 0.08); }
+/* Hidden for the admin — deleting the admin would cascade-wipe shared data. */
+html.is-admin .not-admin-only { display: none !important; }
+
+/* ── Welcome tab — a signed-in landing ──
+   Built from classes rather than the inline styles it used to carry, so the
+   token guard can see it and the card/step shapes are shared with the demo
+   page instead of re-declared. */
+.welcome-inner { max-width: 920px; margin: 0 auto; }
+.welcome-hero { text-align: center; padding: 24px 0 var(--section-gap); }
+.welcome-lede {
+  max-width: 640px; margin: 16px auto 0;
+  font-size: var(--text-xl); color: var(--text); line-height: 1.6;
+}
+/* auto-fit, not a fixed column count: the row holds 2 cards for a signed-in
+   user and 3 for the admin, and empty tracks collapse — so neither state
+   needs the `html:not(.is-admin)` override the two-card grid used to. */
+.welcome-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px; margin-bottom: var(--section-gap);
+}
+.welcome-card { padding: 22px var(--pad-x); cursor: pointer; }
+.welcome-card-head {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  color: var(--muted);
+}
+.welcome-card p { font-size: var(--text-lg); color: var(--text); line-height: 1.55; }
+.welcome-block { margin-bottom: var(--section-gap); }
+@media (max-width: 760px) { .welcome-cards { grid-template-columns: 1fr; } }
+
+/* Inline file/identifier names in prose. Was two inline style attributes
+   spelling out the same three declarations. */
+.code-inline { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--accent); }
+
+/* ── Numbered steps ──
+   The Welcome tab's "How it works" panel built this out of inline styles;
+   the demo page's "How to read it" needs the same three-across shape, so it
+   is a component now rather than a second copy of the same declarations. */
+.steps {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 28px; padding: 22px var(--pad-x);
+}
+.step-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.step-n {
+  font-family: 'Bebas Neue', sans-serif; font-size: var(--display-lg);
+  color: var(--accent); line-height: 1;
+}
+.step-label {
+  font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.1em;
+}
+.step p { font-size: var(--text-md); color: var(--text); line-height: 1.55; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; gap: 22px; } }
+
+/* ── Shared glossary ──
+   One definition per term, in one place. These words used to live only in
+   the Welcome tab, where a logged-out visitor — the person most likely to
+   need them — could never reach them; copying them onto the demo page would
+   have created two versions to drift apart. So the table moved into a modal
+   both surfaces open. <th scope="row"> makes it a real definition table. */
+.glossary { width: 100%; border-collapse: collapse; }
+.glossary th {
+  width: 30%; padding: 10px 14px 10px 0; text-align: left; vertical-align: top;
+  font-family: 'DM Mono', monospace; font-weight: 400;
+  font-size: var(--text-md); color: var(--accent);
+}
+.glossary td {
+  padding: 10px 0; font-size: var(--text-md); color: var(--text); line-height: 1.55;
+  /* Opt out of the board's `tbody td { white-space: nowrap }` — that rule is
+     there so a price never wraps mid-figure, and inheriting it here ran every
+     definition straight out of the dialog. */
+  white-space: normal;
+}
+/* Likewise the board's row hover: nothing here is clickable, so a highlight
+   that follows the pointer is a false affordance. */
+.glossary tr:hover { background: none; }
+.glossary tr + tr th, .glossary tr + tr td { border-top: 1px solid var(--hairline); }
+@media (max-width: 560px) {
+  /* Two columns in ~300px gives the term one word per line. Stack instead. */
+  .glossary th, .glossary td { display: block; width: auto; padding: 0; }
+  .glossary th { padding-top: 14px; }
+  .glossary td { padding-bottom: 4px; }
+  .glossary tr + tr td { border-top: 0; }
+}
+
+/* ── Pre-login demo page — reuses the app's header, section-eyebrow and
+   panel/table styles so it matches the signed-in dashboard. ── */
+#demo-page {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 900;               /* above the app, below the auth overlay (1000) */
+  overflow-y: auto;
+  background: var(--bg);
+}
+#demo-page.open { display: block; }
+/* While the demo is up (logged out), hide the app entirely so nothing shows
+   behind it and there's no second scrollbar. #demo-page precedes .wrapper. */
+#demo-page.open ~ .wrapper { display: none; }
+.demo-inner { max-width: 1200px; margin: 0 auto; padding: 40px 28px 64px; }
+/* The pitch. Narrower than the tables below it — the argument is prose and
+   reads at prose measure, while the sample rows want the full width. */
+.demo-hero { max-width: 720px; margin: 0 auto; padding: 28px 0 var(--section-gap); text-align: center; }
+.demo-lede {
+  margin-top: 18px;
+  font-size: var(--text-xl); color: var(--text); line-height: 1.6;
+}
+.demo-block { margin-bottom: var(--section-gap); }
+/* ── Demo "see it in action" animated illustrations ──
+   Sample SVG charts (clearly badged; illustrative data, never a real product's
+   fair price — the demo honesty rule) that draw on when scrolled into view
+   (.in-view, set by a small IntersectionObserver). They teach the pitch's
+   ideas — value vs age, fair price, timing. Token-only; reduced-motion safe. */
+.demo-viz { padding: 16px var(--pad-x) 18px; }
+/* Two-up on wider screens (scatter + fair-price side by side, momentum full
+   width below) so the illustrations stay contained; one column on a phone. */
+.demo-viz-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.demo-viz-grid > .demo-viz:nth-child(2) { border-left: 1px solid var(--hairline); }
+.demo-viz-grid > .demo-viz:nth-child(3) { grid-column: 1 / -1; border-top: 1px solid var(--hairline); }
+@media (max-width: 720px) {
+  .demo-viz-grid { grid-template-columns: 1fr; }
+  .demo-viz-grid > .demo-viz:nth-child(2) { border-left: none; border-top: 1px solid var(--hairline); }
+}
+.demo-viz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 2px; }
+.demo-viz-title { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--text); }
+.demo-viz-badge { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 2px 9px; flex: none; }
+.demo-viz-sub { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted); margin: 0 0 6px; line-height: 1.5; }
+.viz-svg { width: 100%; height: auto; display: block; }
+.viz-svg .ax { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); fill: var(--muted); }
+.viz-svg .grid line { stroke: var(--hairline); stroke-width: 1; }
+.viz-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted); }
+.viz-legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid currentColor; vertical-align: middle; margin-right: 6px; }
+.viz-legend b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; margin-right: 6px; }
+/* Resting (pre-in-view) states, so nothing flashes before it animates. */
+.viz-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.viz-fade { opacity: 0; }
+.viz-pop  { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(0.1); }
+.viz-grow { transform-box: fill-box; transform-origin: var(--go, left) center; transform: scaleX(0); }
+/* The build plays after scrolling into view, and mountDemoVizzes() *replays*
+   it on a slow cycle (removing/re-adding .in-view) so a visitor who arrives
+   mid-scroll still sees it — the loop is JS-driven, not CSS `infinite`, so each
+   iteration is finite and resolves its getAnimations() finished promise (an
+   infinite CSS animation would hang the a11y settle() helper). Durations are
+   deliberately unhurried so each step reads; per-element start delay via --d. */
+.demo-viz.in-view .viz-draw { animation: vizDraw 2s var(--ease) var(--d, 0s) forwards; }
+.demo-viz.in-view .viz-fade { animation: vizFade 1s var(--ease) var(--d, 0s) forwards; }
+.demo-viz.in-view .viz-pop  { animation: vizPop 0.7s var(--ease) var(--d, 0s) forwards; }
+.demo-viz.in-view .viz-grow { animation: vizGrow 0.9s var(--ease) var(--d, 0s) forwards; }
+.demo-viz.in-view .viz-pulse { animation: vizPulse 2.2s ease-out var(--d, 1.5s) 2 forwards; }
+@keyframes vizDraw  { to { stroke-dashoffset: 0; } }
+@keyframes vizFade  { to { opacity: 1; } }
+@keyframes vizPop   { to { opacity: 1; transform: scale(1); } }
+@keyframes vizGrow  { to { transform: scaleX(1); } }
+@keyframes vizPulse { 0% { opacity: 0.55; transform: scale(0.6); } 70% { opacity: 0; transform: scale(2.3); } 100% { opacity: 0; } }
+/* Reduced motion: no build, no replay — the finished charts, held static. The
+   selectors match .in-view too (equal specificity to the play rules) so they
+   truly win, and mountDemoVizzes() skips the replay timer here. */
+@media (prefers-reduced-motion: reduce) {
+  .demo-viz .viz-draw, .demo-viz.in-view .viz-draw { animation: none; stroke-dashoffset: 0; }
+  .demo-viz .viz-fade, .demo-viz.in-view .viz-fade,
+  .demo-viz .viz-pop,  .demo-viz.in-view .viz-pop,
+  .demo-viz .viz-grow, .demo-viz.in-view .viz-grow { animation: none; opacity: 1; transform: none; }
+  .demo-viz .viz-pulse, .demo-viz.in-view .viz-pulse { animation: none; opacity: 0; }
+}
+/* Unlock-toolkit tiles (the locked-lens "what an account buys"). */
+.unlock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+.unlock-tile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--bg3); border: 1px solid var(--hairline); border-radius: var(--radius-sm); }
+.unlock-ic { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: rgba(244,198,81,0.10); border: 1px solid rgba(244,198,81,0.22); }
+.unlock-ic .icon { color: var(--accent); }
+.unlock-t { font-family: 'DM Mono', monospace; font-size: var(--text-sm); color: var(--text); }
+.unlock-d { font-family: 'DM Mono', monospace; font-size: var(--text-2xs); color: var(--muted); margin-top: 2px; }
+/* A row of text-weight actions. Shared by the demo page and the Welcome tab,
+   which open the same two dialogs. */
+.link-row { display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: var(--section-gap); }
+.demo-cta { text-align: center; margin-top: var(--section-gap); }
+.demo-cta .auth-btn { width: auto; padding: 11px 28px; }
+.demo-foot {
+  text-align: center; margin-top: 12px;
+  font-family: 'DM Mono', monospace; font-size: var(--text-xs); color: var(--muted);
+}
+.demo-empty { text-align: center; color: var(--muted); font-size: var(--text-lg); padding: 40px 0; }
+@media (max-width: 640px) {
+  .demo-inner { padding: 28px 16px 48px; }
+  .demo-hero { padding: 12px 0 28px; text-align: left; }
+}

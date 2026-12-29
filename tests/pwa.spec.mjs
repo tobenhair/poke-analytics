@@ -12,12 +12,15 @@
 // ============================================================
 
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { routeLocalLibs, forceStaticMode } from './local-cdn.mjs';
 
 test.use({ serviceWorkers: 'allow' });
 
-// Keep in sync with the CACHE constant in sw.js (bumped when the shell changes).
-const CACHE = 'sta-shell-v1';
+// Read from sw.js, not copied: CACHE is bumped whenever the shell list changes,
+// and a hand-kept copy here broke on the first bump.
+const SW_SRC = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+const CACHE = SW_SRC.match(/const CACHE = '([^']+)'/)[1];
 
 async function load(page) {
   await routeLocalLibs(page);
@@ -74,6 +77,9 @@ test('the service worker registers, activates and precaches the offline shell', 
   }, CACHE);
   expect(cached.some((p) => p.endsWith('/index.html'))).toBeTruthy();
   expect(cached.some((p) => p.endsWith('/metrics.js'))).toBeTruthy();
+  // The split-out stylesheets too — without them an offline open paints unstyled.
+  expect(cached.some((p) => p.endsWith('/css/tokens.css'))).toBeTruthy();
+  expect(cached.some((p) => p.endsWith('/css/font-roles.css'))).toBeTruthy();
 });
 
 test('the install button appears only when the browser offers it, then drives the prompt', async ({ page }) => {

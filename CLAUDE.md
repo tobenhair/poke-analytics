@@ -4,10 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A single-page dashboard for tracking Pokémon TCG **sealed-product** (Booster Box / Elite Trainer Box / Booster Bundle) prices and deciding when to buy. The app is one self-contained `index.html` (markup, CSS, and JavaScript inline) plus `metrics.js`, the pure analytical core it imports. There is **no build step, no framework, and no bundler**; a Node-based dev-only test harness (unit + validator + Playwright) guards it in CI.
+A single-page dashboard for tracking Pokémon TCG **sealed-product** (Booster Box / Elite Trainer Box / Booster Bundle) prices and deciding when to buy. The app is `index.html` (markup and JavaScript inline), its stylesheet in `css/` (seven files, `<link>`ed in cascade order — IMPLEMENTATION.md item 17 is splitting the script into `js/` modules next) plus `metrics.js`, the pure analytical core it imports. There is **no build step, no framework, and no bundler**; a Node-based dev-only test harness (unit + validator + Playwright) guards it in CI.
 
 Repo contents:
-- `index.html` — the whole application (~5,200 lines).
+- `index.html` — the markup and the application script (~8,200 lines).
+- `css/` — the stylesheet, split out of `index.html` **in its original order**: `tokens` (the one `:root`) → `base` → `components` → `features` → `responsive` → `pages` → `font-roles`. **The `<link>` order in `<head>` is the cascade order — don't reorder**; `pages.css` sits after `responsive.css` only because it did in the single stylesheet, and `font-roles.css` must stay last. Every file is in `sw.js`'s precached `SHELL` (bump `CACHE` when the list changes).
 - `metrics.js` — the scoring/derivation math as pure functions (unit-tested).
 - `pokemon_data.xlsx` — the tracked data workbook (auto-loaded at runtime).
 - `README.md` — user-facing overview and data-file format.
@@ -1015,10 +1016,10 @@ Each document has one audience — update the ones your change touches:
 
 ## Editing invariants
 
-Markup, styles, and logic share one file, and the JS builds DOM from string templates, so:
+Markup and logic share one file (styles live in `css/`), and the JS builds DOM from string templates, so:
 
 - **Preserve element IDs and JS-referenced class names** (e.g. `product-tbody`, `overview-deals`, `start-lens`, `relval-tbody`, `momentum-tbody`, the `#*-chart` canvases, `.entry-input`, `.url-cell`, `.type-BOX/ETB/BUNDLE/COLLECTION/PACK`, `.pill`, `.tab-btn`/`.tab-pane`). Renaming them silently breaks rendering.
-- **Preserve the CSS variable names** in `:root` (`--bg`, `--accent`, `--muted`, …) — inline styles throughout the markup reference them.
+- **Preserve the CSS variable names** in `:root` (`css/tokens.css`; `--bg`, `--accent`, `--muted`, …) — inline styles throughout the markup reference them.
 - **Icons come from the sprite**, not from emoji: one inline `<svg class="sprite">`
   of `<symbol id="i-…">` near the top of `<body>`, used as
   `<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>`. Paths are
@@ -1041,7 +1042,7 @@ Markup, styles, and logic share one file, and the JS builds DOM from string temp
   plus descriptive UI text (labels, eyebrows, sub-lines, hints, verdicts, control
   chrome). The rule is **words are `--font-ui`, numbers are `--font-mono`** — the
   "less technical" split (DM Mono also rendered rough at ~10px label sizes). Its
-  reach is **one grouped rule at the end of the stylesheet** (search *"Font role:
+  reach is **one grouped rule at the end of the stylesheet** (`css/font-roles.css`, loaded last; search *"Font role:
   descriptive UI text"*): a surface uses the sans face iff it is listed there, so
   a figure can never accidentally lose its monospace and tuning the reach is
   adding/removing a selector. `check:design-tokens` guards colours and font-sizes,

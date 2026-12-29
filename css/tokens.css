@@ -1,0 +1,99 @@
+/* Design tokens — the one :root. Colours, radii, rhythm/padding, the type scale and font roles. Every other file reads these.
+   Part of the stylesheet split out of index.html; the <link> order in index.html
+   is the cascade order — do not reorder. */
+
+:root {
+  --bg: #0a0b0f;
+  --bg2: #0f1116;
+  --bg3: #161922;
+  --border: #20232d;
+  --hairline: rgba(255,255,255,0.06);
+  --accent: #f4c651;
+  --accent-soft: rgba(244,198,81,0.12);
+  --accent2: #ef6a60;
+  --accent3: #5cc7f2;
+  --accent4: #7fd493;
+  /* Fifth category hue (Collection). Not a new colour to the app — it is the
+     purple already used by comparison-series 4 (#b39ddb), promoted to a token
+     so the COLLECTION type badge/points read distinctly from BOX/ETB/BUNDLE. */
+  --accent5: #b39ddb;
+  --text: #f0f1f5;
+  --muted: #8b8fa3;
+  --card: #10131b;
+  /* The two ends of the gold gradient (wordmark, active tab, primary button)
+     and the near-black that sits *on* a gold or green surface. Typed as
+     literals in five places before this. */
+  --accent-hi: #fbe7a6;
+  --accent-lo: #e0a838;
+  --on-accent: #14100a;
+  --on-accent4: #0c1410;
+  /* Chart chrome: axis ticks/titles sit a step below --muted so the data
+     reads first. Declared rather than inlined in the chart configs, which is
+     where a second palette grew last time. */
+  --chart-axis: #6b6f85;
+  /* The medal metaphor justifies silver and bronze; declaring them keeps
+     them from reading as stray literals. */
+  --medal-silver: #b9bdca;
+  --medal-bronze: #cd7f32;
+  --elev: 0 1px 0 rgba(255,255,255,0.03) inset, 0 20px 50px -28px rgba(0,0,0,0.9);
+  /* Radii, named for what the build actually uses: pills dominate (233 uses),
+     then the 18px panel/card corner, then 8px on inputs and small surfaces.
+     --radius kept as the panel corner it has always been so existing uses
+     don't shift; the other two were previously typed as literals. */
+  --radius: 18px;
+  --radius-pill: 999px;
+  --radius-sm: 8px;
+  /* ── Vertical rhythm ──
+     One gap between top-level sections, used the same way on every tab and on
+     the demo page (was 44 on Analysis, 36–40 on Welcome, 18 on the demo, and
+     effectively nothing on Portfolio — sections there nearly touched). Every
+     section's content block sets its bottom margin to this, so the rhythm is
+     edited in one place. Steps down on a phone via the 680px block. */
+  --section-gap: 40px;
+  /* ── Horizontal padding scale — the x-axis companion to --section-gap ──
+     Side padding was drifting per-surface (24/26px on section blocks, another
+     18px on the tiles nested inside them), so a value sat ~42px from the panel
+     edge — bulky, worst on a phone. Two tokens, edited in one place:
+       --pad-x       the side padding of a section's content block that holds
+                     content directly (headers, prose leads, chart panels,
+                     editors, pick rows, welcome/step cards).
+       --pad-x-tile  the side padding of a nested tile/card — AND of the grid
+                     container that wraps a row of tiles, so the two insets
+                     meet at one 12px gutter instead of stacking (24 total, not
+                     the old 42). Vertical padding is unchanged throughout —
+                     only the left/right gutters were trimmed. Both step down on
+                     a phone via the 680px block. */
+  --pad-x: 16px;
+  --pad-x-tile: 12px;
+  /* ── Type scale ──
+     36 distinct font sizes rendered before this, most of them fractional
+     (12.16, 13.12, 11.84 px …) because rem values were picked one at a time
+     rather than from a scale — a difference of 0.16px carries no meaning but
+     has to be maintained forever. These 11 steps are the sizes actually
+     doing work; everything else maps to its nearest one, which is why the
+     page looks the same. Use a token, never a new literal. */
+  --text-2xs: 0.62rem;
+  --text-xs: 0.66rem;
+  --text-sm: 0.72rem;
+  --text-md: 0.78rem;
+  --text-lg: 0.83rem;
+  --text-xl: 0.9rem;
+  --display-xs: 1.05rem;
+  --display-sm: 1.2rem;
+  --display-md: 1.5rem;
+  --display-lg: 1.7rem;
+  --display-xl: 2.1rem;
+  /* ── Font roles ──
+     Three faces, assigned by role. The rule: DM Mono is for DATA — figures,
+     prices, %, ×, scores, the values the dashboard exists to show; descriptive
+     UI text — labels, eyebrows, sub-lines, hints, verdicts, control chrome —
+     uses DM Sans for a softer, less "technical" read (DM Mono at ~10px also
+     rendered rough). Bebas Neue stays the display face. The grouped rule at the
+     end of this stylesheet (search "Font role: descriptive UI text") assigns
+     --font-ui; anything not listed there keeps the mono default, so a number
+     can never accidentally lose its monospace. */
+  --font-display: 'Bebas Neue', sans-serif;
+  --font-mono: 'DM Mono', monospace;   /* data / figures — the default for stat text */
+  --font-ui: 'DM Sans', sans-serif;    /* labels & descriptive text — softer */
+  --ease: cubic-bezier(0.22, 0.68, 0.14, 1);
+}
