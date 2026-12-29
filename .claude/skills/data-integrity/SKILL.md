@@ -14,13 +14,13 @@ keep that from happening.
 ## The prime directive
 
 **To change the tracked data, edit the workbook — never the HTML.** The
-hardcoded `products` / `historicalData` / `histDates` in `index.html` are an
+hardcoded `sampleProducts` / `sampleHistoricalData` / `sampleHistDates` in `js/core/sample-data.js` are an
 offline *fallback* only. If you do touch the sample data, keep all three
 mutually consistent.
 
 ## The two (and a half) sources — the workbook wins
 
-1. **Hardcoded fallback** in `index.html` — used only if the workbook fails to
+1. **Hardcoded fallback** in `js/core/sample-data.js` — used only if the workbook fails to
    load. Keep `products`, `historicalData`, and `histDates` consistent.
 2. **`pokemon_data.xlsx`** — the real data. Auto-loaded by `tryAutoLoad()` →
    `parseXlsx()` → `applyNewData()`.
