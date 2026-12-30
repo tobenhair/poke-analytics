@@ -5,7 +5,8 @@ description: Use before committing any change to index.html, metrics.js, or the 
 
 # Verify the app — how QA works here
 
-The app is one framework-free `index.html`; the pure math lives in
+The app is framework-free — `index.html`, `css/` and the `js/` modules (entry
+`js/app.js`); the pure math lives in
 `metrics.js` and **is** unit-tested, but everything else — rendering, wiring,
 data loading — is verified by actually running the page. Don't confuse "the
 code reads correctly" with "the app works." Actually run it.
@@ -35,7 +36,7 @@ npm run test:e2e    # Playwright: static smoke, signed-in surface, accessibility
 npm test            # all four
 ```
 
-- The unit suite guards the numbers themselves — `index.html` imports the same
+- The unit suite guards the numbers themselves — the app imports the same
   `metrics.js`, so these assertions cover the live page, not a copy. It also
   guards facts stated in two files at once (the admin UUID in `schema.sql` vs
   `SUPABASE_CONFIG`), where drift is otherwise silent.

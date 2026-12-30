@@ -777,6 +777,8 @@ right but poorly built) or **Feature** (something new).
   seven `css/` files in its original cascade order, proven style-identical.
   **Phase 2 done**: all mutable app state is one `state` object
   (`js/core/state.js`), and the shared helpers are `js/core/` + `js/charts/` modules.
+  **Phase 3 done**: the app is `js/app.js` (start-up) plus feature modules
+  (`analysis/`, `charts/`, `drill/`, `portfolio/`, `entry/`, `cloud/`, …).
 
 - **Non-linear fair-price curve — investigated; keep linear.** *(Investigate →
   decided.)* The fair price inverts a **linear** OLS fit of SV/Booster vs age

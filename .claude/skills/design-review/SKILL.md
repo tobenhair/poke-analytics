@@ -5,7 +5,7 @@ description: Use whenever you add or change any UI in this dashboard — markup,
 
 # Design review — keep it minimal, consistent, navigable
 
-This app is `index.html` plus its stylesheet in `css/` (seven files, `<link>`ed in cascade order; tokens in `css/tokens.css`). Its look is a deliberate,
+This app is `index.html` (markup), its scripts in `js/`, and its stylesheet in `css/` (seven files, `<link>`ed in cascade order; tokens in `css/tokens.css`). Its look is a deliberate,
 restrained **dark analytics** aesthetic. New UI must feel like it was always
 part of the app — not a bolt-on. Someone has to guard that; on any UI change,
 that someone is you.
