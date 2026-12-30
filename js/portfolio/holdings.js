@@ -5,7 +5,9 @@
 // Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
 // nothing here runs when the module loads.
 
-import { SET_LOGO_SKU_RE, analysisProducts, computeMomentum, ensureSetLogos, fairPriceTrusted, openDrill, setLogoKey, setStatus } from '../app.js';
+import { analysisProducts, computeMomentum, fairPriceTrusted, setStatus } from '../app.js';
+import { SET_LOGO_SKU_RE, ensureSetLogos, setLogoKey } from '../core/sets.js';
+import { openDrill } from '../drill/drill.js';
 import { fmt, money, round2, typeBadge, withSign } from '../core/format.js';
 import { pnlColor } from '../core/palette.js';
 import { state } from '../core/state.js';

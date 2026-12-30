@@ -5,16 +5,16 @@
 // functions so the browser and the tests share one source of truth. Top-level
 // declarations here are module-scoped (not globals), which nothing else on the
 // page relies on — the inline handlers and the reveal script use only the DOM.
-import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, recomputeScores, deriveProducts, linearFit, fairPrice, fairPriceMaxAge, FAIR_PRICE_MIN_R2, fitConfidence, verdict, VERDICT, momentum, movingAverageSeries, trendDirection, buySignal, sellSignal, sellStrength, SELL, dataMaturity, ERAS, eraForRelease, groupStats, peerResiduals, scenarioOutcome, setLabel, groupSets, groupEras, meanSeries } from '../metrics.js';
+import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, recomputeScores, deriveProducts, linearFit, fairPrice, FAIR_PRICE_MIN_R2, fitConfidence, verdict, momentum, trendDirection, buySignal, sellSignal, sellStrength, SELL, ERAS, eraForRelease, groupStats, peerResiduals, setLabel, groupSets, groupEras, meanSeries } from '../metrics.js';
 import { initRangePills, rangeBounds, registerRangeTarget, syncRangePills, timePoints, timeTooltipTitle, timeXScale } from './charts/time-axis.js';
 import { fmt, money, symFmt, typeBadge } from './core/format.js';
 import { CURRENCY_META, curMeta, fetchFxRates, fxRate } from './core/fx.js';
 import { closeOverlay, dismissTopOverlay, focusablesIn, openOverlay, registerOverlayCloser, topOverlay } from './core/overlays.js';
-import { CATEGORY_COLOR, COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha, categoryColor, scoreColor, toneColor } from './core/palette.js';
+import { CATEGORY_COLOR, COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha, scoreColor } from './core/palette.js';
 import { state } from './core/state.js';
 import { confirmIfIncomplete, confirmSuspiciousEntries, exportXlsx, focusNextEmpty, initEntryTab, prefillFromLast, renderEntryTable, updateLastUpdated } from './entry/data-entry.js';
-import { addOrUpdateAlert, alertEntry, alertFlag, alertState, renderAlerts } from './portfolio/alerts.js';
-import { commitHolding, exitPortfolioEdit, portfolioRows, renderPortfolio } from './portfolio/holdings.js';
+import { addOrUpdateAlert, alertFlag, renderAlerts } from './portfolio/alerts.js';
+import { commitHolding, exitPortfolioEdit, renderPortfolio } from './portfolio/holdings.js';
 import { exportLedgerCsv } from './portfolio/ledger.js';
 import { portfolioValueChart } from './portfolio/value-chart.js';
 import { openPasswordRecovery, setAuthedUI, showAuthOverlay, wireAuthControls } from './cloud/auth.js';
@@ -23,6 +23,9 @@ import { SB_CFG, SB_ENABLED, loadSupabaseSdk } from './cloud/client.js';
 import { loadDemo } from './cloud/demo.js';
 import { loadFromSupabase } from './cloud/load.js';
 import { persistCurrency } from './cloud/save.js';
+import { setLogoKey } from './core/sets.js';
+import { closeDrill, drillPriceChart, drillSvbChart, openDrill, renderDrill } from './drill/drill.js';
+import { initScenario, updateScenario } from './drill/scenario.js';
 
 // ============================================================
 // DATA & STATE
@@ -50,7 +53,7 @@ export function analysisProducts() {
 // at its latest tracked price. Lets the drill-down show the sealed-vs-loose
 // premium without the pack ever ranking as a purchase. Returns { price, name } or
 // null (no matching pack, or it has no usable price yet).
-function loosePackFor(p) {
+export function loosePackFor(p) {
   if (!p || typeCategory(p.type) === 'PACK') return null;
   const key = setLogoKey(p.name);
   const pack = state.products.find(q => typeCategory(q.type) === 'PACK' && setLogoKey(q.name) === key);
@@ -760,14 +763,14 @@ function getTrend(name) {
   return h ? trendDirection(h.price) : 0;
 }
 
-function isBuySignal(name) {
+export function isBuySignal(name) {
   return buySignal(state.historicalData[name]);
 }
 
 // The sell caution (price ran up, set value didn't follow) — mirror of the buy
 // flag. Suppressed on a product that also shows a buy signal (they're opposite
 // price moves, so both can't be true; the guard is belt-and-braces).
-function isSellSignal(name) {
+export function isSellSignal(name) {
   return sellSignal(state.historicalData[name]) && !buySignal(state.historicalData[name]);
 }
 
@@ -2218,95 +2221,7 @@ document.getElementById('changelog-close').addEventListener('click', () => close
 document.getElementById('guide-btn').addEventListener('click', () => openOverlay('guide-modal'));
 document.getElementById('guide-close').addEventListener('click', () => closeOverlay('guide-modal'));
 
-// ============================================================
-// SCENARIO EXPLORER
-// ============================================================
-
-function initScenario() {
-  const p = state.products.find(p => p.name === state.scenarioProduct);
-  if (!p) return;
-
-  const svSlider = document.getElementById('sv-slider');
-  const priceSlider = document.getElementById('price-slider');
-
-  // Set ranges: 0 to 3× current value
-  const svMax = Math.round(p.setVal * 3 / 10) * 10;
-  const priceMax = Math.round(p.price * 3 / 5) * 5;
-
-  svSlider.min = 0; svSlider.max = svMax; svSlider.value = p.setVal;
-  priceSlider.min = 0; priceSlider.max = priceMax; priceSlider.value = p.price;
-
-  document.getElementById('sv-min-label').textContent = money(0);
-  document.getElementById('sv-max-label').textContent = money(svMax);
-  document.getElementById('sv-base-label').textContent = money(p.setVal) + ' (current)';
-  document.getElementById('price-min-label').textContent = money(0);
-  document.getElementById('price-max-label').textContent = money(priceMax);
-  document.getElementById('price-base-label').textContent = money(p.price) + ' (current)';
-
-  updateScenario();
-}
-
-function updateScenario() {
-  const p = state.products.find(pr => pr.name === state.scenarioProduct);
-  if (!p) return;
-
-  const svVal    = parseFloat(document.getElementById('sv-slider').value);
-  const priceVal = parseFloat(document.getElementById('price-slider').value);
-
-  document.getElementById('sv-display').textContent    = money(svVal);
-  document.getElementById('price-display').textContent = money(priceVal);
-
-  // The what-if math lives in metrics.js (scenarioOutcome) — same formulas as
-  // deriveProducts, applied to the slider values.
-  const out = scenarioOutcome(p, svVal, priceVal);
-  const newSVB     = out.svPerBooster;
-  const newScore   = out.score;
-  const svbDelta   = out.svbDelta;
-  const scoreDelta = out.scoreDelta;
-
-  const maxSVB   = 400;
-  const maxScore = 300;
-
-  const fmtDelta = (d, dec=1) => {
-    const sign = d >= 0 ? '+' : '';
-    const col  = d >= 0 ? 'var(--accent4)' : 'var(--accent2)';
-    return `<span style="color:${col}">${sign}${d.toFixed(dec)}</span>`;
-  };
-
-  // SV / Booster
-  document.getElementById('out-svb').textContent = newSVB > 0 ? newSVB.toFixed(1) + '×' : '—';
-  document.getElementById('out-svb-delta').innerHTML = Math.abs(svbDelta) > 0.05
-    ? fmtDelta(svbDelta) + ' vs current'
-    : '<span style="color:var(--muted)">no change</span>';
-  document.getElementById('out-svb-bar').style.width = Math.min(100, (newSVB / maxSVB) * 100) + '%';
-
-  // Weighted Score
-  document.getElementById('out-score').textContent = newScore > 0 ? newScore.toFixed(1) : '—';
-  document.getElementById('out-score-delta').innerHTML = Math.abs(scoreDelta) > 0.05
-    ? fmtDelta(scoreDelta) + ' vs current'
-    : '<span style="color:var(--muted)">no change</span>';
-  document.getElementById('out-score-bar').style.width = Math.min(100, (newScore / maxScore) * 100) + '%';
-
-  // Signal — the bucket comes from scenarioOutcome; only presentation here.
-  const SIGNAL_UI = {
-    'strong-buy': { text: 'Strong Buy — excellent score at this price',    color: 'var(--accent4)', border: alpha(COLOR.green, 0.3) },
-    'watch':      { text: 'Watch — decent value, monitor for further drops', color: 'var(--accent)',  border: alpha(COLOR.gold, 0.3) },
-    'neutral':    { text: 'Neutral — average value at this price point',   color: 'var(--accent3)', border: alpha(COLOR.blue, 0.3) },
-    'avoid':      { text: 'Avoid — low value relative to cost',            color: 'var(--accent2)', border: alpha(COLOR.red, 0.3) },
-  };
-  const sig = document.getElementById('out-signal');
-  const ui = SIGNAL_UI[out.signal];
-  if (!ui) {
-    sig.textContent = '—'; sig.style.color = 'var(--muted)'; sig.style.borderColor = 'var(--border)';
-  } else {
-    // innerHTML so the dot can be an icon: it inherits sig.style.color below,
-    // which is the one thing the coloured-circle emoji could never do.
-    sig.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg> ' + ui.text;
-    sig.style.color = ui.color; sig.style.borderColor = ui.border;
-  }
-}
-
-// ── Product drill-down close wiring ──
+// ── Product drill-down close wiring ── (the what-if is drill/scenario.js)
 // Backdrop click and Escape are handled centrally by the modal-dialog block
 // above (which also restores focus to the board row that opened this).
 document.getElementById('drill-close').addEventListener('click', closeDrill);
@@ -2592,425 +2507,8 @@ function momentumRowTr(p, m) {
 // ============================================================
 // PRODUCT DRILL-DOWN — one product, one screen
 // ============================================================
-let drillPriceChart = null;
-let drillSvbChart   = null;
-
-export function openDrill(name) {
-  const p = state.products.find(pp => pp.name === name);
-  if (!p) return;
-  state.drillProduct = name;
-  // Set the accessible name first (focus moves in on open), then SHOW the modal,
-  // then build the body. The charts must be created against a *visible*
-  // container: a responsive Chart.js canvas built while the dialog is still
-  // display:none measures 0×0, and depending on the entry point (opening from
-  // the scatter's canvas click) never gets a resize callback — so it stays blank.
-  // Rendering after the overlay is visible sizes every chart correctly.
-  document.getElementById('drill-title').textContent = p.name;
-  openOverlay('drill-modal');  // show first…
-  renderDrill();               // …then fill it, with the charts sized to a visible box
-}
-function closeDrill() {
-  closeOverlay('drill-modal');
-  if (drillPriceChart) { drillPriceChart.destroy(); drillPriceChart = null; }
-  if (drillSvbChart)   { drillSvbChart.destroy();   drillSvbChart = null; }
-  state.drillProduct = null;
-}
-
-// ── Set logos (TCGdex) ──
-// A name→logo-base-URL map, fetched once (lazily, on the first drill-down) from
-// the free TCGdex API and cached for the session. Best-effort: any failure —
-// offline, blocked egress, CORS, an unmatched set — falls back silently to the
-// text title (never a broken image). Logos are shown for identification /
-// informational purposes only; attribution + the non-affiliation notice live in
-// the page footer.
-const TCGDEX_SETS_URL = 'https://api.tcgdex.net/v2/en/sets';
-const normSetName = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
-let setLogoMap = null;      // normalised set name → logo base URL (append .png)
-let setLogoPromise = null;
-export function ensureSetLogos() {
-  if (setLogoMap) return Promise.resolve(setLogoMap);
-  if (setLogoPromise) return setLogoPromise;
-  setLogoPromise = (async () => {
-    const map = {};
-    try {
-      const res = await fetch(TCGDEX_SETS_URL, { headers: { Accept: 'application/json' } });
-      if (res.ok) {
-        for (const s of await res.json()) {
-          if (s && s.name && s.logo) map[normSetName(s.name)] = s.logo;
-        }
-      }
-    } catch (_) { /* offline / blocked / CORS — text title is the fallback */ }
-    setLogoMap = map;
-    return map;
-  })();
-  return setLogoPromise;
-}
-
-// Resolve the product's set to a TCGdex logo and show it in the drill header.
-// Async and guarded on drillProduct, so a slow fetch that resolves after the
-// user has moved to another product (or closed the dialog) is ignored.
-//
-// The set name is derived from the product's *own* name (SKU suffix stripped),
-// not from a release-date grouping: twin sets that share a release date (Black
-// Bolt / White Flare) would otherwise be merged into one mislabelled group and
-// match no logo. Any set whose name differs from TCGdex's — or that TCGdex
-// hasn't added yet — is pinned in SET_LOGO_ALIASES (normalised app set name →
-// normalised TCGdex set name), the one place to fix a future mismatch.
-// Strips a trailing *sequence* of SKU tokens, not just one: a "Booster Bundle
-// Display" SKU is two tokens (Booster Bundle + Display), so a single-token strip
-// left "… Booster Bundle" and matched no set logo (and split the Display product
-// into its own board set-group). The (?:…)+ repetition peels every trailing
-// token — longer variants first so "Booster Bundle" wins over "Bundle".
-export const SET_LOGO_SKU_RE = /(?:\s+(?:Elite Trainer Box|Booster Box|Booster Bundle|Booster Pack|Booster Display|ETB|Bundle|Display|Box|Pack))+\s*$/i;
-const SET_LOGO_ALIASES = {
-  // 'appnormalisedsetname': 'tcgdexnormalisedsetname',
-};
-export function setLogoKey(productName) {
-  const key = normSetName(productName.replace(SET_LOGO_SKU_RE, '').trim());
-  return SET_LOGO_ALIASES[key] || key;
-}
-// The drill-down's set-identity header. Always renders — a category-tinted
-// accent (categoryColor), the set name as a mono label, and the type badge — so
-// a product is never a blank title, and carries zero third-party-image rights.
-// The TCGdex set logo is a best-effort *upgrade*: it swaps in over the set-name
-// text on load, guarded on drillProduct so a late fetch can't paint onto another
-// product; any miss (offline/blocked/unmatched/404) leaves the text identity.
-function renderDrillIdentity(p) {
-  const img    = document.getElementById('drill-logo');
-  const nameEl = document.getElementById('drill-set-name');
-  const setName = p.name.replace(SET_LOGO_SKU_RE, '').trim();
-
-  document.getElementById('drill-identity').style.borderLeftColor = categoryColor(p.type);
-  nameEl.textContent = setName;
-  nameEl.hidden = false;
-  document.getElementById('drill-type-badge').innerHTML = typeBadge(p.type);
-
-  img.hidden = true;
-  img.removeAttribute('src');
-  ensureSetLogos().then(map => {
-    if (state.drillProduct !== p.name) return;
-    const base = map[setLogoKey(p.name)];
-    if (!base) return;                                   // unmatched → set-name text stays
-    img.onload  = () => { if (state.drillProduct === p.name) { img.hidden = false; nameEl.hidden = true; } };
-    img.onerror = () => { img.hidden = true; nameEl.hidden = false; };
-    img.alt = setName + ' set logo';
-    img.src = base + '.png';
-  });
-}
-
-function renderDrill() {
-  const p = state.products.find(pp => pp.name === state.drillProduct);
-  if (!p) return;
-  const m = computeMomentum(p.name);
-  const v = p.verdict;
-
-  document.getElementById('drill-title').textContent = p.name;
-  renderDrillIdentity(p);
-
-  // Verdict banner
-  const vb = document.getElementById('drill-verdict');
-  const vcol = toneColor(v?.tone);
-  vb.style.color = vcol;
-  vb.style.borderLeftColor = vcol;
-  vb.textContent = v ? `${v.tone === 'good' ? '▲' : v.tone === 'bad' ? '▼' : '•'} ${v.label}` : '—';
-
-  // Stat tiles
-  const trusted = fairPriceTrusted();
-  // Old sets past the fit's moving age limit get no fair price (vintage sealed is
-  // collector-priced, off the value-density line — inverting the decayed fit would
-  // invent a number). Explain that rather than a bare "—". The limit is derived
-  // from the current fit, so it moves as the model refits (fairPriceMaxAge()).
-  const maxAge = fairPriceMaxAge(state.ageFit);
-  const beyondModel = p.fairPrice == null && maxAge != null && p.age != null && p.age > maxAge;
-  const gapTxt = beyondModel ? `beyond age model (~${fmt(maxAge, 0)} yr)`
-    : p.fairGap == null ? '—'
-    : p.fairGap === 0 ? 'at fair'
-    : `${Math.abs(p.fairGap)}% ${p.fairGap < 0 ? 'under' : 'over'}`;
-  const gapCol = p.fairGap == null || !trusted ? 'var(--muted)' : p.fairGap < 0 ? 'var(--accent4)' : 'var(--accent2)';
-  const pct = (val, dp = 1) => val == null ? '—' : `${val > 0 ? '+' : ''}${fmt(val, dp)}%`;
-  const chCol = val => val == null ? 'var(--muted)' : val > 0.05 ? 'var(--accent4)' : val < -0.05 ? 'var(--accent2)' : 'var(--muted)';
-  const relTxt = p.release ? new Date(p.release).toLocaleDateString('en-SE', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
-  const ageTxt = p.age == null ? '' : p.age < 0 ? 'upcoming' : `${fmt(p.age, 1)} yr old`;
-  const stat = (k, v, s = '', vcol = 'var(--text)') =>
-    `<div class="drill-stat"><div class="k">${k}</div><div class="v" style="color:${vcol}">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
-  // A bundled promo card (e.g. an ETB's stamped promo) isn't part of the set's
-  // singles. The Live Price is the TRUE full price the buyer pays — we never reduce
-  // it, or we'd show a false price; the promo is only netted out of the per-booster
-  // value KPIs (SV/Booster). The note here just states the promo card's own value,
-  // for reference — it makes no claim about the price.
-  const promoNote = p.promoValue > 0 ? `${money(p.promoValue)} promo card` : '';
-  const tiles = [
-    stat('Live Price', p.price != null ? money(p.price) : '—', promoNote),
-    stat('Fair Price', p.fairPrice != null ? money(p.fairPrice) : '—', gapTxt + (trusted ? '' : ' · low fit'), gapCol),
-    stat('SV / Booster', `${fmt(p.svPerBooster, 1)}×`, `set value ${pct(m?.svSinceFirst)}`),
-    stat('Set Value', p.setVal != null ? money(p.setVal) : '—', 'value of the set’s singles'),
-    stat('Drawdown', m ? pct(m.drawdown) : '—', 'vs tracked peak', m && m.drawdown < -0.05 ? 'var(--accent2)' : 'var(--muted)'),
-    stat('30d change', m ? pct(m.change30d) : '—', `7d ${m && m.change7d != null ? pct(m.change7d) : '—'}`, chCol(m?.change30d)),
-    stat('Wtd. Score', fmt(p.score, 1), `age weight ${fmt(p.ageWeight, 2)}`),
-    stat('Released', relTxt, ageTxt),
-  ];
-  // Loose pack price: reference only. Show the market price of a single booster
-  // bought loose, and the premium a buyer pays per booster to buy sealed instead
-  // (positive = sealed dearer per pack; negative = sealed cheaper in bulk). It is
-  // never a ranked purchase — a loose pack has no sealed-box premium and would
-  // otherwise top every list.
-  const loose = loosePackFor(p);
-  if (loose) {
-    const boosters = p.boosters || boostersFromType(p.type);
-    const prem = (loose.price > 0 && p.pricePerBooster != null)
-      ? ((p.pricePerBooster - loose.price) / loose.price) * 100 : null;
-    const premTxt = prem == null ? 'per single booster'
-      : `sealed ${prem >= 0 ? '+' : '−'}${fmt(Math.abs(prem), 0)}% / booster`;
-    tiles.push(stat('Loose pack price', money(loose.price), premTxt, 'var(--muted)'));
-    // Sealed premium: the € you pay to buy sealed vs the same booster count bought
-    // loose (price − loose × boosters). Positive = the premium for a sealed box;
-    // negative = sealed is cheaper than the loose equivalent (a bulk discount,
-    // highlighted green as the notable case).
-    if (p.price != null && boosters) {
-      const premEur = p.price - loose.price * boosters;
-      const premEurTxt = `${premEur >= 0 ? '+' : '−'}${money(Math.abs(premEur))}`;
-      tiles.push(stat('Sealed premium', premEurTxt, `vs ${boosters} loose packs`,
-        premEur < 0 ? 'var(--accent4)' : 'var(--text)'));
-    }
-  }
-  document.getElementById('drill-stats').innerHTML = tiles.join('');
-
-  renderDrillLinks(p);
-  renderDrillPriceChart(p);
-  renderDrillSvbChart(p);
-  renderDrillIngredients(p, m);
-  renderDrillMaturity(p);
-  renderDrillHolding(p);
-
-  // The what-if sandbox is scoped to the product on screen: point it at this
-  // product and seed the sliders from its current values.
-  state.scenarioProduct = p.name;
-  initScenario();
-}
-
-// Direct links to the source marketplaces so the user can go check listings /
-// buy. Cardmarket uses the tracked product URL when we have one (the Links
-// sheet / cloud), else a name search; eBay is always a name search. Built via
-// DOM APIs so a stored URL can't break out of the attribute.
-function renderDrillLinks(p) {
-  const wrap = document.getElementById('drill-links');
-  wrap.innerHTML = '';
-  const cmUrl = state.productUrls[p.name]
-    || `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(p.name)}`;
-  const ebayUrl = `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent('Pokemon ' + p.name)}`;
-  const label = document.createElement('span');
-  label.className = 'k';
-  label.textContent = 'Buy / view';
-  wrap.appendChild(label);
-  for (const [text, url] of [['Cardmarket', cmUrl], ['eBay', ebayUrl]]) {
-    const a = document.createElement('a');
-    a.className = 'text-link';
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.setAttribute('aria-label', `View ${p.name} on ${text} (opens in a new tab)`);
-    a.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-link"/></svg>';
-    a.appendChild(document.createTextNode(text));
-    wrap.appendChild(a);
-  }
-}
-
-function renderDrillPriceChart(p) {
-  const h = state.historicalData[p.name] || { price: [], setVal: [] };
-  const labels = state.histDates;
-  // Convert to the active display currency for plotting; the axis/tooltip below
-  // then label the already-converted values with symFmt (no second conversion).
-  const rate = fxRate();
-  const priceData = timePoints(labels.map((_, i) => h.price[i] != null ? h.price[i] * rate : null));
-  const fair = p.fairPrice != null ? p.fairPrice * rate : null;
-  const band = VERDICT.OVER_SOFT / 100; // the "fair — no edge" zone, ±this
-  const flat = val => timePoints(labels.map(() => val));
-
-  const datasets = [{
-    label: 'Price', data: priceData, spanGaps: true,
-    borderColor: COLOR.gold, backgroundColor: alpha(COLOR.gold, 0.06),
-    tension: 0.35, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.gold, fill: false, order: 0,
-  }];
-  if (fair != null) {
-    datasets.push(
-      { label: '__bandTop', data: flat(fair * (1 + band)), borderWidth: 0, pointRadius: 0, fill: false, order: 3 },
-      { label: '__bandBot', data: flat(fair * (1 - band)), borderWidth: 0, pointRadius: 0,
-        backgroundColor: 'rgba(127,212,147,0.08)', fill: '-1', order: 3 },
-      { label: 'Fair price', data: flat(fair), borderColor: 'rgba(255,255,255,0.45)',
-        borderDash: [6, 5], borderWidth: 1.5, pointRadius: 0, fill: false, order: 2 },
-    );
-  }
-  // 30-day moving average of the tracked price — a slow reference line that says
-  // whether today sits rich or cheap vs its own trailing month, on the very series
-  // the board ranks. Only appears where a real ~month of daily snapshots exists
-  // behind a point (movingAverageSeries suppresses the sparse monthly region), so
-  // it fills in as the daily history deepens. It smooths our already-blended daily
-  // price, so it is a reference, not an independent market read — see the helper.
-  const maPts = movingAverageSeries((h.price || []).map(v => v != null ? v * rate : null), labels);
-  if (maPts.length) {
-    datasets.push({
-      label: '30-day avg', data: maPts, spanGaps: true,
-      borderColor: alpha(COLOR.gold, 0.55), backgroundColor: 'transparent',
-      borderDash: [3, 4], borderWidth: 1.5, tension: 0.35,
-      pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.gold, fill: false, order: 1,
-    });
-  }
-  // Loose-equivalent line: what this product's boosters would cost bought as
-  // single loose packs (loose pack price × boosters), on the same € axis as the
-  // sealed Price — the gap between the two lines is the sealed premium over time.
-  // The loose pack accrues its own daily snapshots, so this fills in as the
-  // tracked history grows. Only added when the set has a PACK with price history.
-  const loose = loosePackFor(p);
-  if (loose) {
-    const lp = state.historicalData[loose.name];
-    const lb = p.boosters || boostersFromType(p.type);
-    if (lp && lp.price && lb) {
-      const looseData = labels.map((_, i) => lp.price[i] != null ? lp.price[i] * lb * rate : null);
-      if (looseData.some(v => v != null)) {
-        datasets.push({
-          label: `Loose equivalent (${lb}×)`, data: timePoints(looseData), spanGaps: true,
-          borderColor: COLOR.blue, backgroundColor: alpha(COLOR.blue, 0.06),
-          borderDash: [4, 4], tension: 0.35, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.blue,
-          fill: false, order: 1,
-        });
-      }
-    }
-  }
-  if (drillPriceChart) drillPriceChart.destroy();
-  drillPriceChart = new Chart(document.getElementById('drill-price-chart'), {
-    type: 'line',
-    data: { datasets },   // {x,y} time points — no category labels
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { labels: { color: COLOR.muted, font: { family: 'DM Mono', size: 10 }, boxWidth: 12,
-          filter: item => !item.text.startsWith('__') } },
-        tooltip: { callbacks: {
-          title: timeTooltipTitle,
-          label: ctx => ctx.dataset.label.startsWith('__') ? null : ` ${ctx.dataset.label}: ${symFmt(ctx.parsed.y)}`,
-        } },
-      },
-      // Axes stay at every width: the drill-down is analytical (read a price on a
-      // date) and there's no hover on touch, so a phone user needs the y-axis to
-      // read values. (Only the Portfolio hero chart goes axeless on mobile — its
-      // current-value tiles sit right above it.)
-      scales: {
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'drill'),
-        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: COLOR.axis, font: { family: 'DM Mono', size: 10 }, callback: v => symFmt(v) } },
-      },
-    },
-  });
-}
-
-function renderDrillSvbChart(p) {
-  const h = state.historicalData[p.name] || { price: [], setVal: [] };
-  const boosters = p.boosters || boostersFromType(p.type) || 1;
-  // SV/Booster at each snapshot where both price and set value are present.
-  const data = timePoints(state.histDates.map((_, i) => {
-    const pr = h.price[i], sv = h.setVal[i];
-    return (pr != null && pr > 0 && sv != null) ? (sv * boosters) / pr : null;
-  }));
-  if (drillSvbChart) drillSvbChart.destroy();
-  drillSvbChart = new Chart(document.getElementById('drill-svb-chart'), {
-    type: 'line',
-    data: { datasets: [{
-      label: 'SV / Booster', data, spanGaps: true,
-      borderColor: COLOR.blue, backgroundColor: alpha(COLOR.blue, 0.06),
-      tension: 0.35, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.blue, fill: true,
-    }] },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: {
-        title: timeTooltipTitle,
-        label: ctx => ` ${ctx.parsed.y.toFixed(1)}× booster cost`,
-      } } },
-      scales: {
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'drill'),
-        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: COLOR.axis, font: { family: 'DM Mono', size: 10 }, callback: v => v + '×' } },
-      },
-    },
-  });
-}
-
-function renderDrillIngredients(p, m) {
-  const row = (lbl, val, col = 'var(--text)') =>
-    `<div class="drill-ingredient"><span class="lbl">${lbl}</span><span style="color:${col}">${val}</span></div>`;
-  const trusted = fairPriceTrusted();
-  const gap = p.fairGap == null ? 'no fair-price read'
-    : `${p.fairGap === 0 ? 'at fair' : Math.abs(p.fairGap) + '% ' + (p.fairGap < 0 ? 'under' : 'over')} fair`;
-  const fitTxt = state.ageFit ? `R² ${state.ageFit.r2.toFixed(2)} ${trusted ? '(trusted)' : '(weak — verdict ignores fair price)'}` : '—';
-  // Momentum signal line, shown only when the buy flag or the sell caution fires
-  // (the last-snapshot price move vs the set value) — the same signals the board
-  // flags. Omitted when neither is active, to keep the readout to what matters.
-  const signalRow = isSellSignal(p.name)
-    ? row('Momentum signal', 'un-backed run-up — price rose, value didn’t follow', 'var(--accent2)')
-    : isBuySignal(p.name)
-    ? row('Momentum signal', 'buy opportunity — price dropped, value held', 'var(--accent4)')
-    : '';
-  document.getElementById('drill-ingredients').innerHTML = [
-    row('Gap to fair price', gap, p.fairGap == null || !trusted ? 'var(--muted)' : p.fairGap < 0 ? 'var(--accent4)' : 'var(--accent2)'),
-    row('Drawdown vs peak', m ? `${fmt(m.drawdown, 1)}%` : '—', m && m.drawdown <= VERDICT.NEAR_LOW ? 'var(--accent4)' : 'var(--muted)'),
-    row('Set-value trend', m && m.svSinceFirst != null ? `${m.svSinceFirst > 0 ? '+' : ''}${fmt(m.svSinceFirst, 1)}% since first snapshot` : '—',
-        m && m.svSinceFirst != null ? (m.svSinceFirst >= VERDICT.SV_MOVE ? 'var(--accent4)' : m.svSinceFirst <= -VERDICT.SV_MOVE ? 'var(--accent2)' : 'var(--muted)') : 'var(--muted)'),
-    signalRow,
-    row('Age-fit confidence', fitTxt, 'var(--muted)'),
-  ].join('');
-}
-
-// The "how settled is this data?" readout: raw stability facts (age, how much
-// history we have, and how much price/set value have swung) so a buyer can judge
-// a young product's risk for themselves. Deliberately does NOT feed the verdict or
-// the fair price — it only reports. Hidden entirely when there's no history to
-// characterise. Swings are %, so no currency conversion; counts/days are units.
-function renderDrillMaturity(p) {
-  const sec = document.getElementById('drill-maturity-sec');
-  const dm = dataMaturity(state.historicalData[p.name], state.histDates);
-  if (!dm) { sec.style.display = 'none'; return; }
-  sec.style.display = '';
-  const row = (lbl, val, col = 'var(--text)') =>
-    `<div class="drill-ingredient"><span class="lbl">${lbl}</span><span style="color:${col}">${val}</span></div>`;
-  const span = dm.spanDays == null ? ''
-    : dm.spanDays >= 60 ? ` over ${Math.round(dm.spanDays / 30)} mo`
-    : ` over ${dm.spanDays} d`;
-  const ageTxt = p.age == null ? '—' : p.age < 0 ? 'upcoming' : `${fmt(p.age, 1)} yr since release`;
-  const swingTxt = v => v == null ? '—' : `${fmt(v, 0)}% peak-to-trough`;
-  // A young product (below the age-weight threshold) is the risky case the note
-  // is about — surface the age in the accent used elsewhere for "watch", not as a
-  // verdict, just to draw the eye to what makes it unsettled.
-  const young = p.age != null && p.age >= 0 && p.age < state.ageThreshold;
-  document.getElementById('drill-maturity').innerHTML = [
-    row('Age', ageTxt, young ? 'var(--accent)' : 'var(--muted)'),
-    row('Tracked history', `${dm.snapshots} snapshot${dm.snapshots === 1 ? '' : 's'}${span}`,
-        dm.snapshots < 3 ? 'var(--accent)' : 'var(--muted)'),
-    row('Set-value swing', swingTxt(dm.svSwingPct), 'var(--muted)'),
-    row('Price swing', swingTxt(dm.priceSwingPct), 'var(--muted)'),
-  ].join('');
-}
-
-function renderDrillHolding(p) {
-  const sec = document.getElementById('drill-holding-sec');
-  const box = document.getElementById('drill-holding');
-  if (!state.sbUser) { sec.style.display = 'none'; return; }
-  sec.style.display = '';
-  const h = state.holdings[p.name];
-  const parts = [];
-  if (h) {
-    const r = portfolioRows().find(x => x.name === p.name);
-    const pnlCol = r && r.pnl != null ? (r.pnl >= 0 ? 'var(--accent4)' : 'var(--accent2)') : 'var(--muted)';
-    parts.push(`<div class="drill-ingredient"><span class="lbl">Holding</span><span>${fmt(r.qty)} × cost ${money(r.cost)}</span></div>`);
-    parts.push(`<div class="drill-ingredient"><span class="lbl">Unrealised Profit & Loss</span><span style="color:${pnlCol}">${r.pnl != null ? (r.pnl >= 0 ? '+' : '') + money(r.pnl) + ` (${r.pnlPct != null ? (r.pnlPct * 100).toFixed(1) + '%' : '—'})` : '—'}</span></div>`);
-  }
-  const a = alertEntry(p.name);
-  if (a) {
-    const s = alertState(p.name);
-    const hit = s && s.triggered;
-    const lbl = a.type === 'fair'
-      ? `≥${a.pct}% below fair${s && s.target != null ? ` (${money(s.target)})` : ''}`
-      : `below ${money(a.target)}`;
-    parts.push(`<div class="drill-ingredient"><span class="lbl">Price alert</span><span style="color:${hit ? 'var(--accent)' : 'var(--muted)'}">${hit ? '<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> ' : ''}buy ${lbl}${hit ? ' · hit' : ''}</span></div>`);
-  }
-  box.innerHTML = parts.length ? parts.join('') : `<div class="portfolio-empty" style="padding:14px;">No holding or alert set for this product — add one in the Portfolio tab.</div>`;
-}
+// drill/drill.js (+ the what-if in drill/scenario.js); set keys and logos are
+// core/sets.js.
 
 // ============================================================
 // COLLAPSIBLE SECTION EXPLAINERS
