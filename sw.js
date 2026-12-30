@@ -19,7 +19,7 @@
 // Bump CACHE when the precached shell list changes so `activate` drops the old
 // one. Kept dependency-free and framework-free, like the rest of the app.
 
-const CACHE = 'sta-shell-v3';
+const CACHE = 'sta-shell-v4';
 
 // The minimum to paint the app offline on the very first offline load. The CDN
 // libs are added lazily (cache-first) on the first online visit rather than
@@ -28,6 +28,7 @@ const SHELL = [
   './',
   './index.html',
   './metrics.js',
+  './js/app.js',
   './js/core/state.js',
   './js/core/sample-data.js',
   './js/core/format.js',
