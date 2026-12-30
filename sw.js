@@ -29,6 +29,7 @@ const SHELL = [
   './index.html',
   './metrics.js',
   './js/app.js',
+  './js/entry/data-entry.js',
   './js/core/state.js',
   './js/core/sample-data.js',
   './js/core/format.js',
