@@ -2,6 +2,13 @@
 // snapshot against the flat cost basis (axes dropped on a phone).
 // Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
 // nothing here runs when the module loads.
+//
+// ── Portfolio value over time (the change chart) ──
+// Values the current holdings at every tracked snapshot (portfolioValueSeries)
+// and plots that trajectory against the flat cost-basis line, so unrealised P&L
+// reads as a trend. Currency-aware via money()/the active FX rate; wired through
+// renderPortfolio() so it updates on load, data reload, holding edits and
+// currency changes. One Chart.js instance in the destroy-and-recreate pattern.
 
 import { isNarrowViewport } from '../app.js';
 import { timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
