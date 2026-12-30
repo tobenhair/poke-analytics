@@ -120,3 +120,19 @@ test('every css/ and js/ file is loaded by the page, and every import resolves',
   }
   for (const f of js) assert.ok(seen.has(f), `${f} exists but nothing imports it (not reachable from index.html)`);
 });
+
+// The page preloads its whole module graph (<link rel="modulepreload">), so the
+// browser fetches every module in parallel instead of discovering them one
+// import level at a time. A module missing from that list still works — it is
+// just fetched late — so nothing else would notice; and a stale entry is a
+// wasted request (or a 404) on every load.
+test('index.html preloads every app module, and nothing else', () => {
+  const html = read('index.html');
+  const { js } = appFiles(root);
+  const preloaded = [...html.matchAll(/<link\b[^>]*rel=["']modulepreload["'][^>]*href=["']([^"']+)["']/g)]
+    .map((m) => m[1].replace(/^\.\//, ''));
+  for (const f of [...js, 'metrics.js'])
+    assert.ok(preloaded.includes(f), `${f} is not preloaded — add <link rel="modulepreload" href="${f}"> to index.html`);
+  for (const f of preloaded)
+    assert.ok(existsSync(join(root, f)), `index.html preloads "${f}", which does not exist`);
+});

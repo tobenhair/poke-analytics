@@ -4,7 +4,7 @@
 // Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
 // nothing here runs when the module loads.
 
-import { updateTable } from '../app.js';
+import { updateTable } from '../analysis/board.js';
 import { downloadFullBackup } from './backup.js';
 import { reportClientError } from './beacons.js';
 import { SB_CFG } from './client.js';

@@ -3,7 +3,8 @@
 // Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
 // nothing here runs when the module loads.
 
-import { analysisProducts, setStatus, updateTable } from '../app.js';
+import { analysisProducts, setStatus } from '../app.js';
+import { updateTable } from '../analysis/board.js';
 import { money, typeBadge } from '../core/format.js';
 import { state } from '../core/state.js';
 import { fairAlertTarget } from '../../metrics.js';

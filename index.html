@@ -100,6 +100,46 @@
     });
   })();
 </script>
+<!-- Every app module, fetched in parallel up front: without these the browser
+     discovers the module graph one import level at a time. Kept complete by
+     tests/unit/repo-invariants.test.mjs. -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/analysis/board.js">
+<link rel="modulepreload" href="js/analysis/filters.js">
+<link rel="modulepreload" href="js/analysis/lenses.js">
+<link rel="modulepreload" href="js/analysis/overview.js">
+<link rel="modulepreload" href="js/analysis/selection.js">
+<link rel="modulepreload" href="js/charts/compare.js">
+<link rel="modulepreload" href="js/charts/scatter.js">
+<link rel="modulepreload" href="js/charts/time-axis.js">
+<link rel="modulepreload" href="js/charts/zoom.js">
+<link rel="modulepreload" href="js/cloud/auth.js">
+<link rel="modulepreload" href="js/cloud/backup.js">
+<link rel="modulepreload" href="js/cloud/beacons.js">
+<link rel="modulepreload" href="js/cloud/client.js">
+<link rel="modulepreload" href="js/cloud/demo.js">
+<link rel="modulepreload" href="js/cloud/load.js">
+<link rel="modulepreload" href="js/cloud/news.js">
+<link rel="modulepreload" href="js/cloud/save.js">
+<link rel="modulepreload" href="js/core/format.js">
+<link rel="modulepreload" href="js/core/fx.js">
+<link rel="modulepreload" href="js/core/overlays.js">
+<link rel="modulepreload" href="js/core/palette.js">
+<link rel="modulepreload" href="js/core/sample-data.js">
+<link rel="modulepreload" href="js/core/sets.js">
+<link rel="modulepreload" href="js/core/state.js">
+<link rel="modulepreload" href="js/data/xlsx.js">
+<link rel="modulepreload" href="js/drill/drill.js">
+<link rel="modulepreload" href="js/drill/scenario.js">
+<link rel="modulepreload" href="js/entry/data-entry.js">
+<link rel="modulepreload" href="js/portfolio/alerts.js">
+<link rel="modulepreload" href="js/portfolio/balancer.js">
+<link rel="modulepreload" href="js/portfolio/holdings.js">
+<link rel="modulepreload" href="js/portfolio/ledger.js">
+<link rel="modulepreload" href="js/portfolio/value-chart.js">
+<link rel="modulepreload" href="js/ui/explainers.js">
+<link rel="modulepreload" href="js/ui/tabs.js">
+<link rel="modulepreload" href="metrics.js">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/components.css">

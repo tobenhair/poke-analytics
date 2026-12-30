@@ -4,7 +4,9 @@
 // Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
 // nothing here runs when the module loads.
 
-import { computeMomentum, fairPriceTrusted, isBuySignal, isSellSignal, loosePackFor } from '../app.js';
+import { fairPriceTrusted, loosePackFor } from '../app.js';
+import { isBuySignal, isSellSignal } from '../analysis/board.js';
+import { computeMomentum } from '../analysis/lenses.js';
 import { timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
 import { fmt, money, symFmt, typeBadge } from '../core/format.js';
 import { fxRate } from '../core/fx.js';
