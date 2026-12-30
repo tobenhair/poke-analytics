@@ -5,29 +5,25 @@
 // functions so the browser and the tests share one source of truth. Top-level
 // declarations here are module-scoped (not globals), which nothing else on the
 // page relies on — the inline handlers and the reveal script use only the DOM.
-import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, recomputeScores, deriveProducts, linearFit, fairPrice, fairPriceMaxAge, fairAlertTarget, FAIR_PRICE_MIN_R2, fitConfidence, verdict, VERDICT, momentum, movingAverageSeries, trendDirection, buySignal, sellSignal, sellStrength, SELL, dataMaturity, ERAS, eraForRelease, groupStats, peerResiduals, scenarioOutcome, setLabel, groupSets, groupEras, meanSeries, concentrationShares, rebalanceSuggestions, OVER_EXPOSED_SHARE, portfolioValueSeries, portfolioValueChange, realisedPnL, buildLedger } from '../metrics.js';
+import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, recomputeScores, deriveProducts, linearFit, fairPrice, fairPriceMaxAge, FAIR_PRICE_MIN_R2, fitConfidence, verdict, VERDICT, momentum, movingAverageSeries, trendDirection, buySignal, sellSignal, sellStrength, SELL, dataMaturity, ERAS, eraForRelease, groupStats, peerResiduals, scenarioOutcome, setLabel, groupSets, groupEras, meanSeries } from '../metrics.js';
 import { initRangePills, rangeBounds, registerRangeTarget, syncRangePills, timePoints, timeTooltipTitle, timeXScale } from './charts/time-axis.js';
-import { escHtml, fmt, money, round2, safeUrl, symFmt, typeBadge, withSign } from './core/format.js';
+import { escHtml, fmt, money, safeUrl, symFmt, typeBadge } from './core/format.js';
 import { CURRENCY_META, curMeta, fetchFxRates, fxRate } from './core/fx.js';
 import { closeOverlay, dismissTopOverlay, focusablesIn, openOverlay, registerOverlayCloser, topOverlay } from './core/overlays.js';
-import { CATEGORY_COLOR, COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha, categoryColor, pnlColor, scoreColor, toneColor } from './core/palette.js';
+import { CATEGORY_COLOR, COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha, categoryColor, scoreColor, toneColor } from './core/palette.js';
 import { state } from './core/state.js';
 import { confirmIfIncomplete, confirmSuspiciousEntries, exportXlsx, focusNextEmpty, initEntryTab, prefillFromLast, renderEntryTable, todayLabel, updateLastUpdated } from './entry/data-entry.js';
+import { addOrUpdateAlert, alertEntry, alertFlag, alertState, renderAlerts } from './portfolio/alerts.js';
+import { commitHolding, exitPortfolioEdit, portfolioRows, renderPortfolio } from './portfolio/holdings.js';
+import { exportLedgerCsv } from './portfolio/ledger.js';
+import { portfolioValueChart } from './portfolio/value-chart.js';
 
 // ============================================================
 // DATA & STATE
 // ============================================================
 // The sample dataset is js/core/sample-data.js. Every piece of mutable app state
 // is one object in js/core/state.js, read and written as `state.x`.
-const MOST_VALUABLE_N = 4;
-// Concentration & Rebalance: each bucket group (set / release year / type) leads
-// with its top CONC_TOP_N buckets by value and expands per-group on demand, so a
-// portfolio spread across many sets/years doesn't make the section a long scroll.
-const CONC_TOP_N = 4;
-// The Transaction Log leads with the most recent LEDGER_TOP_N and expands to the
-// full history on demand (like the Holdings "Most Valuable" and Concentration
-// "top N" collapses), so a long ledger doesn't dominate the bottom of the tab.
-const LEDGER_TOP_N = 5;
+
 
 // Helpers: formatters are js/core/format.js, colours js/core/palette.js.
 
@@ -39,7 +35,7 @@ const LEDGER_TOP_N = 5;
 // only, surfaced as the drill-down's "Loose pack price" (see loosePackFor). Every
 // analytical pool (board, KPIs, charts, age-fit, top picks, alerts, demo) derives
 // from this helper, so a pack can never leak into a ranking or chart.
-function analysisProducts() {
+export function analysisProducts() {
   return state.products.filter(p => typeCategory(p.type) !== 'PACK');
 }
 
@@ -190,7 +186,7 @@ function recomputeFit() {
 
 // Is the current fit tight enough to trust the fair price? Drives the greyed,
 // low-confidence rendering when it isn't.
-function fairPriceTrusted() {
+export function fairPriceTrusted() {
   return !!state.ageFit && state.ageFit.r2 >= FAIR_PRICE_MIN_R2;
 }
 
@@ -532,7 +528,7 @@ function renderBoardLensChart() {
 // so a long catalogue reads as an overview (era + set headline rows) before you
 // drill into products. Eras render newest-first (ERAS order), sets newest-release
 // first, products in getFiltered's sort order. A live search opens every group.
-function updateTable() {
+export function updateTable() {
   const data = getFiltered();
   document.getElementById('board-badge').textContent = `${data.length} product${data.length === 1 ? '' : 's'}`;
   setBoardHint('Every tracked product, ranked by your chosen sort — the line under each name is the plain-language verdict.');
@@ -1739,47 +1735,8 @@ export function setStatus(elId, msg, isError) {
 }
 
 // ============================================================
-// PORTFOLIO (signed-in only)
+// FILTERS — facets, saved views (the Portfolio tab is portfolio/*.js)
 // ============================================================
-// `holdings` (product name → { quantity, costBasis }) is the user's private
-// portfolio, loaded from Supabase. Unrealised P&L per holding is
-// (latest tracked price − cost basis) × quantity — derived here, never stored.
-
-function portfolioRows() {
-  return Object.entries(state.holdings).map(([name, h]) => {
-    const p    = state.products.find(pp => pp.name === name);
-    const now  = p && p.price != null ? p.price : null;   // latest whole-unit price
-    const qty  = Number(h.quantity)  || 0;
-    const cost = Number(h.costBasis) || 0;
-    const costValue = cost * qty;
-    const curValue  = now != null ? now * qty : null;
-    const pnl       = curValue != null ? curValue - costValue : null;
-    const pnlPct    = (now != null && cost > 0) ? (now - cost) / cost : null;
-    return { name, type: p ? p.type : null, qty, cost, now, costValue, curValue, pnl, pnlPct,
-      fairGap: p ? p.fairGap : null };
-  }).sort((a, b) => (b.curValue ?? 0) - (a.curValue ?? 0));
-}
-
-// Fill the searchable product picker's datalist (typeahead options). The <input>
-// keeps whatever the user has typed; we only rebuild the suggestion list.
-// Holdings are sealed products; loose packs are reference-only.
-function populatePortfolioSelect() {
-  const list = document.getElementById('portfolio-product-options');
-  if (!list) return;
-  list.innerHTML = '';
-  analysisProducts().forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.name;
-    list.appendChild(opt);
-  });
-}
-
-// Populate the global display-currency picker with € plus any currencies we
-// have a live rate for (falls back to €-only if the FX fetch failed).
-// Fill the Era scope filter from the eras actually present in the data (newest
-// first — groupEras is ERAS-ordered and drops empty eras), preserving the current
-// selection across data reloads. Built with textContent (not escHtml, which is
-// declared after INIT and would be in the temporal dead zone when INIT calls this).
 // ── Faceted filtering: live match counts on every discrete facet ──────────
 // Each pill/option shows how many products it would match GIVEN the other active
 // facets — passesScope() with that one dimension skipped. Rebuilt on every filter
@@ -1963,6 +1920,8 @@ function applyView(v) {
   applyTypeFilter();   // re-scope, refresh counts, re-render every view
 }
 
+// Populate the global display-currency picker with € plus any currencies we
+// have a live rate for (falls back to €-only if the FX fetch failed).
 function populateCurrencySelect() {
   const sel = document.getElementById('display-currency');
   if (!sel) return;
@@ -2003,186 +1962,6 @@ async function persistCurrency() {
   if (error) setStatus('portfolio-status', 'Currency not saved: ' + error.message, true);
 }
 
-function renderPortfolio() {
-  const grid = document.getElementById('portfolio-cards');
-  const summaryEl = document.getElementById('portfolio-summary');
-  if (!grid || !summaryEl) return;
-  populatePortfolioSelect();
-
-  const rows = portfolioRows();
-  const totalCost = rows.reduce((s, r) => s + r.costValue, 0);
-  const totalNow  = rows.reduce((s, r) => s + (r.curValue ?? 0), 0);
-  const totalPnl  = totalNow - totalCost;
-  const totalPct  = totalCost > 0 ? totalPnl / totalCost : null;
-
-  // Trailing 7d/30d change of the whole basket's value, date-windowed like the
-  // momentum table (percentages are FX-neutral, so no currency conversion).
-  const valChg = portfolioValueChange(state.holdings, state.historicalData, state.histDates);
-  const chgSpan = v => v == null
-    ? '<span style="color:var(--muted)">—</span>'
-    : `<span style="color:${pnlColor(v)}">${withSign(fmt(Math.abs(v), 1) + '%', v)}</span>`;
-
-  // Realised P&L across every recorded sale (lifetime) — shown even when all
-  // holdings are closed, so a fully-sold portfolio still reports its result.
-  const realised = realisedPnL(state.sales);
-  const holdingTiles = rows.length ? `
-    <div class="portfolio-tile"><div class="lbl">Cost basis</div><div class="val">${money(totalCost)}</div></div>
-    <div class="portfolio-tile">
-      <div class="lbl">Current value</div>
-      <div class="val">${money(totalNow)}</div>
-      <div class="sub" style="color:var(--muted)">1d ${chgSpan(valChg.change1d)} · 7d ${chgSpan(valChg.change7d)} · 30d ${chgSpan(valChg.change30d)}</div>
-    </div>
-    <div class="portfolio-tile">
-      <div class="lbl">Unrealised Profit & Loss</div>
-      <div class="val" style="color:${pnlColor(totalPnl)}">${withSign(money(Math.abs(totalPnl)), totalPnl)}</div>
-      <div class="sub" style="color:${pnlColor(totalPnl)}">${totalPct != null ? withSign((Math.abs(totalPct) * 100).toFixed(1) + '%', totalPnl) : '—'}</div>
-    </div>` : '';
-  // Realised Profit & Loss is a permanent summary tile (shown whenever the
-  // summary is — i.e. any holdings or sales), reading €0 until the first sale.
-  const realisedTile = (rows.length || state.sales.length) ? `
-    <div class="portfolio-tile">
-      <div class="lbl">Realised Profit & Loss</div>
-      <div class="val" style="color:${pnlColor(realised.realised)}">${withSign(money(Math.abs(realised.realised)), realised.realised)}</div>
-      <div class="sub" style="color:var(--muted)">${state.sales.length ? `${realised.units} unit${realised.units === 1 ? '' : 's'} sold` : 'no sales yet'}</div>
-    </div>` : '';
-  summaryEl.style.display = (rows.length || state.sales.length) ? '' : 'none';
-  summaryEl.innerHTML = holdingTiles + realisedTile;
-
-  // A large portfolio would push Concentration / Alerts / Transaction Log off
-  // the screen, so by default the Holdings list leads with a condensed "Most
-  // Valuable" list of the top few (rows are already value-sorted). "View all"
-  // expands to the full card grid; only condensed when there are more than
-  // MOST_VALUABLE_N holdings (below that the condensed list == the full one).
-  const condensed = rows.length > MOST_VALUABLE_N && !state.portfolioShowAll;
-  grid.classList.toggle('mv-collapsed', condensed);
-  if (!rows.length) {
-    grid.innerHTML = `<div class="portfolio-empty">No holdings yet — search a product, enter quantity and the price you paid, then “Add”.</div>`;
-  } else if (condensed) {
-    grid.innerHTML = mostValuableList(rows);
-  } else {
-    grid.innerHTML = rows.map(r => holdingCard(r)).join('')
-      + (rows.length > MOST_VALUABLE_N
-          ? `<button type="button" class="board-more-btn mv-toggle" data-show="0">Show most valuable only ▴</button>`
-          : '');
-  }
-
-  fillHoldingLogos();
-  grid.querySelectorAll('.row-open').forEach(btn =>
-    btn.addEventListener('click', () => openDrill(btn.dataset.product)));
-  grid.querySelectorAll('.portfolio-edit-btn').forEach(btn =>
-    btn.addEventListener('click', () => startPortfolioEdit(btn.dataset.product)));
-  grid.querySelectorAll('.portfolio-remove-btn').forEach(btn =>
-    btn.addEventListener('click', () => removeHolding(btn.dataset.product)));
-  grid.querySelectorAll('.portfolio-sell-btn').forEach(btn =>
-    btn.addEventListener('click', () => startPortfolioSell(btn.dataset.product)));
-  const mvToggle = grid.querySelector('.mv-toggle');
-  if (mvToggle) mvToggle.addEventListener('click', () => {
-    state.portfolioShowAll = mvToggle.dataset.show === '1';
-    renderPortfolio();
-  });
-
-  renderPortfolioValueChart();
-  renderBalancer(rows);
-  renderLedger();
-}
-
-// One holding card. The value is the hero figure; P&L is coloured beside it; a
-// fair-price chip ties the position to the app's north star (only when the fit
-// is trusted — a chip on an ignored fair price would mislead). The name opens
-// the drill-down (same as every other product surface); edit/remove reuse the
-// existing buttons/wiring.
-function holdingCard(r) {
-  const col = r.pnl != null ? pnlColor(r.pnl) : 'var(--muted)';
-  const chip = (fairPriceTrusted() && r.fairGap != null)
-    ? `<span class="holding-chip" style="color:${r.fairGap < 0 ? 'var(--accent4)' : r.fairGap > 0 ? 'var(--accent2)' : 'var(--muted)'}">${
-        r.fairGap === 0 ? 'at fair' : `${Math.abs(r.fairGap)}% ${r.fairGap < 0 ? 'under' : 'over'} fair`}</span>`
-    : '';
-  // Trailing 1d/7d/30d price change (date-windowed). Value change == price change
-  // since quantity is constant. Each is `—` until its window is covered.
-  const m = computeMomentum(r.name);
-  const chgCol = v => v == null ? 'var(--muted)' : v > 0.05 ? 'var(--accent4)' : v < -0.05 ? 'var(--accent2)' : 'var(--muted)';
-  const seg = (lbl, v) => `<span><span class="mom-lbl">${lbl}</span> <span style="color:${chgCol(v)}">${v == null ? '—' : (v > 0 ? '+' : '') + fmt(v, 1) + '%'}</span></span>`;
-  const momStrip = `<div class="holding-mom">${seg('1d', m?.change1d)}${seg('7d', m?.change7d)}${seg('30d', m?.change30d)}</div>`;
-  return `
-    <article class="holding-card">
-      <img class="holding-logo" data-product="${r.name}" alt="" hidden>
-      <div class="holding-top">
-        <div class="holding-id">
-          <button type="button" class="row-open holding-name" data-product="${r.name}" aria-haspopup="dialog" title="${r.name}">${r.name}</button>
-          ${typeBadge(r.type)}
-        </div>
-        ${chip}
-      </div>
-      <div class="holding-figures">
-        <div>
-          <div class="holding-lbl">Value</div>
-          <div class="holding-value">${r.curValue != null ? money(r.curValue) : '—'}</div>
-        </div>
-        <div class="holding-pnl" style="color:${col}">
-          <div class="holding-pnl-num">${r.pnl != null ? withSign(money(Math.abs(r.pnl)), r.pnl) : '—'}</div>
-          <div class="holding-pnl-pct">${r.pnlPct != null ? withSign((Math.abs(r.pnlPct) * 100).toFixed(1) + '%', r.pnl) : ''}</div>
-        </div>
-      </div>
-      ${momStrip}
-      <div class="holding-foot">
-        <span class="holding-meta">${r.qty} × ${r.now != null ? money(r.now) : '—'} · cost ${money(r.cost)}/u</span>
-        <span class="holding-actions">
-          <button class="portfolio-sell-btn" data-product="${r.name}" aria-label="Record a sale of ${r.name}">Sell</button>
-          <button class="portfolio-edit-btn" data-product="${r.name}" aria-label="Edit ${r.name}"><svg class="icon" aria-hidden="true"><use href="#i-entry"/></svg></button>
-          <button class="portfolio-remove-btn" data-product="${r.name}" aria-label="Remove ${r.name}">✕</button>
-        </span>
-      </div>
-    </article>`;
-}
-
-// The condensed "Most Valuable" list — the top MOST_VALUABLE_N holdings by
-// current value (rows arrive value-sorted), each a drill-down row showing name,
-// type, current value and P&L%. Reuses the .row-open hook (so the shared
-// querySelectorAll('.row-open') wiring opens the drill-down) and pnlColor for
-// the same colour meaning as the full cards. Footer button expands to the grid.
-function mostValuableList(rows) {
-  const items = rows.slice(0, MOST_VALUABLE_N).map(r => {
-    const col = r.pnl != null ? pnlColor(r.pnl) : 'var(--muted)';
-    const gain = r.pnlPct != null
-      ? `<span class="mv-gain" style="color:${col}">${withSign((Math.abs(r.pnlPct) * 100).toFixed(1) + '%', r.pnl)}</span>`
-      : `<span class="mv-gain" style="color:var(--muted)">—</span>`;
-    return `
-    <button type="button" class="row-open mv-row" data-product="${r.name}" aria-haspopup="dialog" title="${r.name}">
-      <span class="mv-id">
-        <span class="mv-name">${r.name}</span>
-        <span class="mv-sub">${typeLabel(r.type)}</span>
-      </span>
-      <span class="mv-fig">
-        <span class="mv-value">${r.curValue != null ? money(r.curValue) : '—'}</span>
-        ${gain}
-      </span>
-    </button>`;
-  }).join('');
-  return `<div class="mv-head">Most valuable</div><div class="mv-list">${items}</div>` +
-    `<button type="button" class="board-more-btn mv-toggle" data-show="1">View all ${rows.length} holdings ▾</button>`;
-}
-
-// Best-effort set logos on the holding cards — same TCGdex source and name
-// resolution as the drill-down (ensureSetLogos + setLogoKey). Each card's <img>
-// starts hidden and is un-hidden only on a successful load, so an unmatched,
-// offline or blocked logo just leaves the name + type badge (never a broken
-// image). Re-run on every render; the once-per-session cache makes it cheap.
-function fillHoldingLogos() {
-  const grid = document.getElementById('portfolio-cards');
-  if (!grid) return;
-  ensureSetLogos().then(map => {
-    grid.querySelectorAll('.holding-logo').forEach(img => {
-      const name = img.dataset.product;
-      const base = name && map[setLogoKey(name)];
-      if (!base) return;                                 // unmatched → text identity
-      img.onload  = () => { img.hidden = false; };
-      img.onerror = () => { img.hidden = true; };
-      img.alt = name.replace(SET_LOGO_SKU_RE, '').trim() + ' set logo';
-      img.src = base + '.png';
-    });
-  });
-}
-
 // ── Portfolio value over time (the change chart) ──
 // Values the current holdings at every tracked snapshot (portfolioValueSeries)
 // and plots that trajectory against the flat cost-basis line, so unrealised P&L
@@ -2191,512 +1970,11 @@ function fillHoldingLogos() {
 // currency changes. One Chart.js instance in the destroy-and-recreate pattern.
 // True on a phone-width viewport — the full-bleed charts (portfolio value +
 // drill-down) drop their axes there so the line reaches the screen edges.
-function isNarrowViewport() { return window.matchMedia('(max-width: 680px)').matches; }
-// Given a Chart.js `scales` object, hide every scale on a narrow viewport (each
-// scale display:false takes no space, so the plot fills the width); pass through
-// unchanged on desktop.
-function chartAxelessOnMobile(scales) {
-  if (!isNarrowViewport()) return scales;
-  const out = {};
-  for (const k of Object.keys(scales)) out[k] = { ...scales[k], display: false };
-  return out;
-}
+export function isNarrowViewport() { return window.matchMedia('(max-width: 680px)').matches; }
 
-let portfolioValueChart = null;
-function renderPortfolioValueChart() {
-  const wrap  = document.getElementById('portfolio-value-chart-wrap');
-  const empty = document.getElementById('portfolio-value-empty');
-  const canvas = document.getElementById('portfolio-value-chart');
-  if (!wrap || !empty || !canvas) return;
 
-  const rate = fxRate();
-  const valuesEur = portfolioValueSeries(state.holdings, state.historicalData, state.histDates.length);
-  const costTotalEur = Object.entries(state.holdings).reduce((s, [, h]) =>
-    s + (Number(h.quantity) || 0) * (Number(h.costBasis) || 0), 0);
 
-  // The expand control only makes sense while there is a chart to enlarge.
-  const expandBtn = document.querySelector('.chart-expand-btn[data-chart="portfolio"]');
-  if (expandBtn) expandBtn.hidden = !valuesEur.length;
-  if (!valuesEur.length) {
-    wrap.style.display = 'none';
-    empty.style.display = '';
-    if (portfolioValueChart) { portfolioValueChart.destroy(); portfolioValueChart = null; }
-    return;
-  }
-  wrap.style.display = '';
-  empty.style.display = 'none';
 
-  const values = timePoints(valuesEur.map(v => v * rate));
-  const costLine = timePoints(state.histDates.map(() => costTotalEur * rate));
-
-  if (portfolioValueChart) portfolioValueChart.destroy();
-  portfolioValueChart = new Chart(canvas, {
-    type: 'line',
-    data: {
-      datasets: [
-        {
-          label: 'Portfolio value',
-          data: values,
-          borderColor: COLOR.blue, backgroundColor: alpha(COLOR.blue, 0.10),
-          // Continuous filled line; a point shows only on hover (Collectr-style).
-          tension: 0.4, pointRadius: 0, pointHoverRadius: 5, pointBackgroundColor: COLOR.blue, borderWidth: 2, fill: true,
-        },
-        {
-          label: 'Cost basis',
-          data: costLine,
-          borderColor: COLOR.muted, borderDash: [5, 4], borderWidth: 1.5,
-          pointRadius: 0, fill: false,
-        },
-      ],
-    },
-    options: {
-      responsive: true,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { labels: { color: COLOR.muted, font: { family: 'DM Mono', size: 10 }, boxWidth: 12 } },
-        tooltip: { callbacks: {
-          title: timeTooltipTitle,
-          label: ctx => ` ${ctx.dataset.label}: ${money(ctx.parsed.y / rate)}`,
-          afterBody: items => {
-            const pv = items.find(i => i.datasetIndex === 0);
-            if (!pv) return '';
-            const pnl = (pv.parsed.y / rate) - costTotalEur;
-            const pct = costTotalEur > 0 ? (pnl / costTotalEur) * 100 : null;
-            const sign = pnl > 0 ? '+' : pnl < 0 ? '−' : '';
-            return ['', `Profit & Loss: ${sign}${money(Math.abs(pnl))}${pct != null ? ` (${sign}${Math.abs(pct).toFixed(1)}%)` : ''}`];
-          },
-        } },
-      },
-      // On a phone this chart goes edge-to-edge (see the .full-bleed CSS), so the
-      // axes are dropped — the line reaches the screen edges and the exact values
-      // live in the hover tooltip (the Collectr pattern). Desktop keeps them.
-      scales: chartAxelessOnMobile({
-        x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, 'portfolio'),
-        y: {
-          grid: { color: 'rgba(255,255,255,0.05)' },
-          ticks: { color: COLOR.muted, font: { family: 'DM Mono', size: 10 }, callback: v => money(v / rate) },
-        },
-      }),
-    },
-  });
-}
-
-// ── Portfolio balancer (concentration risk + fair-price rebalance) ──
-// Reads the same portfolio rows, groups current value by set / release year /
-// product type via the pure concentrationShares(), flags over-exposure, and —
-// when over-exposed — lists under-fair-price products in areas you underweight
-// (rebalanceSuggestions()). Signed-in, all derived client-side; wired via
-// renderPortfolio() so it updates on load, data reload and every holding edit.
-function renderBalancer(portfolioRowsArg) {
-  const host = document.getElementById('balancer-body');
-  if (!host) return;
-  const rows = (portfolioRowsArg || portfolioRows()).filter(r => r.curValue != null && r.curValue > 0);
-  if (!rows.length) {
-    host.innerHTML = `<div class="balancer-empty">Add holdings above to see how your position is spread across sets, release years and product types — and where the next euro would diversify you.</div>`;
-    return;
-  }
-
-  // Set label per release date (a "set" = products sharing a release).
-  const setNameByRelease = {};
-  groupSets(state.products).forEach(s => { setNameByRelease[s.release] = s.label; });
-  const setNameFor = key => setNameByRelease[key] || key || '—';
-
-  // Enrich each holding with its set key, release-year era and type.
-  const enriched = rows.map(r => {
-    const p = state.products.find(pp => pp.name === r.name);
-    return {
-      name: r.name,
-      value: r.curValue,
-      cost: r.costValue,
-      setKey: p ? p.release : '—',
-      era: p && p.release ? String(p.release).slice(0, 4) : '—',
-      // Bucket by filter category, not raw type, so an ETB and an ETB10 count as
-      // the same "product type" for diversification (their pack count differs but
-      // their market doesn't). The four categories are valid type codes, so the
-      // badge in the rebalance list renders straight from this.
-      type: typeCategory(r.type || (p ? p.type : null)) || '—',
-    };
-  });
-
-  const bySet  = concentrationShares(enriched.map(r => ({ bucket: r.setKey, value: r.value, cost: r.cost })));
-  const byEra  = concentrationShares(enriched.map(r => ({ bucket: r.era,    value: r.value, cost: r.cost })));
-  const byType = concentrationShares(enriched.map(r => ({ bucket: r.type,   value: r.value, cost: r.cost })));
-
-  // Each group leads with its top CONC_TOP_N buckets (already value-sorted, so
-  // any over-exposed bucket — the highest-share ones — is always shown) and a
-  // per-group toggle expands the rest, keeping the section short on a wide
-  // portfolio. Over-exposed buckets beyond the cap are surfaced in the count.
-  const groupHtml = (title, res, labelFor, key) => {
-    const all = res.buckets;
-    const expanded = state.balancerShowAll[key];
-    const shown = expanded ? all : all.slice(0, CONC_TOP_N);
-    const rowsHtml = shown.map(b => {
-      const label = labelFor ? labelFor(b.bucket) : b.bucket;
-      const pct = (b.valueShare * 100);
-      return `<div class="conc-row${b.over ? ' over' : ''}">
-          <div class="conc-head">
-            <span class="conc-name" title="${label}">${label}${b.over ? ' ⚠' : ''}</span>
-            <span class="conc-pct">${pct.toFixed(0)}%</span>
-          </div>
-          <div class="conc-bar"><div class="conc-fill" style="width:${Math.max(2, pct).toFixed(1)}%"></div></div>
-        </div>`;
-    }).join('');
-    const moreBtn = all.length > CONC_TOP_N
-      ? `<button type="button" class="board-more-btn conc-more" data-conc="${key}">${
-          expanded ? `Show top ${CONC_TOP_N} ▴` : `Show all ${all.length} ▾`}</button>`
-      : '';
-    return `<div class="conc-group"><h4>${title}</h4>${rowsHtml}${moreBtn}</div>`;
-  };
-
-  // Headline concentration flag from the most-concentrated set.
-  const topSet = bySet.buckets.find(b => b.over);
-  const flag = topSet
-    ? `<div class="balancer-flag">⚠ ${(topSet.valueShare * 100).toFixed(0)}% of your value rides on <strong>${setNameFor(topSet.bucket)}</strong> — a dip in one set would hit the whole position hard.</div>`
-    : `<div class="balancer-flag ok">Well spread — no single set is over ${(OVER_EXPOSED_SHARE * 100).toFixed(0)}% of your value.</div>`;
-
-  // Rebalance shortlist: under-fair-price products in sets/types you're not
-  // over-exposed to, unheld sets first. Excludes over-exposed buckets.
-  const trusted   = fairPriceTrusted();
-  const overSets  = new Set(bySet.buckets.filter(b => b.over).map(b => b.bucket));
-  const overTypes = new Set(byType.buckets.filter(b => b.over).map(b => b.bucket));
-  const heldSets  = new Set(enriched.map(r => r.setKey));
-  const suggestions = rebalanceSuggestions(
-    analysisProducts().map(p => ({ name: p.name, type: typeCategory(p.type), setKey: p.release, fairGap: p.fairGap, fairTrusted: trusted })),
-    { overSets, overTypes, heldSets, limit: 5 }
-  );
-
-  const suggestHtml = suggestions.length
-    ? suggestions.map(s => `
-        <div class="suggest-item">
-          ${typeBadge(s.type)}
-          <span class="suggest-name" title="${s.name}">${s.name}</span>
-          <span class="suggest-set">${setNameFor(s.setKey)}${s.newSet ? ' · new set' : ''}</span>
-          <span class="suggest-gap">${Math.abs(s.fairGap)}% under fair</span>
-        </div>`).join('')
-    : `<div class="balancer-note">No under-fair-price buys in sets you underweight right now${trusted ? '' : ' — the age fit is currently too weak to trust the fair price'}.</div>`;
-
-  host.innerHTML = `
-    ${flag}
-    <div class="balancer-grid">
-      ${groupHtml('By set', bySet, setNameFor, 'set')}
-      ${groupHtml('By release year', byEra, null, 'era')}
-      ${groupHtml('By product type', byType, null, 'type')}
-    </div>
-    <div class="balancer-suggest">
-      <h4>Rebalance — next-euro shortlist</h4>
-      ${suggestHtml}
-    </div>`;
-
-  host.querySelectorAll('.conc-more').forEach(btn => btn.addEventListener('click', () => {
-    state.balancerShowAll[btn.dataset.conc] = !state.balancerShowAll[btn.dataset.conc];
-    renderBalancer();
-  }));
-}
-
-// Load a holding into the editor to correct its exact quantity / cost.
-function startPortfolioEdit(name) {
-  const h = state.holdings[name];
-  if (!h) return;
-  state.portfolioEditName = name;
-  const sel = document.getElementById('portfolio-product-select');
-  sel.value = name; sel.disabled = true;
-  document.getElementById('portfolio-qty').value  = h.quantity;
-  document.getElementById('portfolio-cost').value = h.costBasis;
-  document.getElementById('portfolio-add-btn').textContent = '✓ Save changes';
-  document.getElementById('portfolio-cancel-btn').style.display = '';
-  document.getElementById('portfolio-qty').focus();
-}
-
-function exitPortfolioEdit() {
-  state.portfolioEditName = null;
-  state.portfolioSellName = null;
-  const sel = document.getElementById('portfolio-product-select');
-  if (sel) sel.disabled = false;
-  const qtyEl = document.getElementById('portfolio-qty');
-  const costEl = document.getElementById('portfolio-cost');
-  qtyEl.value = ''; costEl.value = '';
-  // Restore the add/buy-more labelling (sell mode repurposes these fields).
-  qtyEl.placeholder = 'Qty'; qtyEl.setAttribute('aria-label', 'Quantity held');
-  costEl.placeholder = '€ / unit'; costEl.setAttribute('aria-label', 'Cost basis per unit');
-  document.getElementById('portfolio-add-btn').textContent = '+ Add';
-  document.getElementById('portfolio-cancel-btn').style.display = 'none';
-  document.getElementById('portfolio-editor-error').style.display = 'none';
-}
-
-// Load a holding into the editor in SELL mode: the same fields, relabelled —
-// quantity to sell + sale price per unit. Commit records a disposal and draws
-// the holding down (see commitSale).
-function startPortfolioSell(name) {
-  const h = state.holdings[name];
-  if (!h) return;
-  state.portfolioEditName = null;
-  state.portfolioSellName = name;
-  const sel = document.getElementById('portfolio-product-select');
-  sel.value = name; sel.disabled = true;
-  const qtyEl = document.getElementById('portfolio-qty');
-  const costEl = document.getElementById('portfolio-cost');
-  qtyEl.value = h.quantity;
-  qtyEl.placeholder = 'Qty to sell'; qtyEl.setAttribute('aria-label', `Quantity of ${name} to sell`);
-  costEl.value = '';
-  costEl.placeholder = 'Sale € / unit'; costEl.setAttribute('aria-label', `Sale price per unit for ${name}`);
-  document.getElementById('portfolio-add-btn').textContent = '✓ Record sale';
-  document.getElementById('portfolio-cancel-btn').style.display = '';
-  costEl.focus();
-}
-
-// Primary editor action. Sell mode → record a disposal (commitSale). Edit mode →
-// override the holding's exact values. Otherwise "buy more" → add the quantity
-// and blend cost basis to a weighted average (creating the holding if it's new).
-// Auto-saves the affected row.
-function commitHolding() {
-  if (state.portfolioSellName) { commitSale(); return; }
-  const sel    = document.getElementById('portfolio-product-select');
-  const qtyEl  = document.getElementById('portfolio-qty');
-  const costEl = document.getElementById('portfolio-cost');
-  const errEl  = document.getElementById('portfolio-editor-error');
-  const editing = state.portfolioEditName;
-  const name = editing || sel.value.trim();
-  const qty  = parseFloat(qtyEl.value);
-  const cost = parseFloat(costEl.value);
-  const errs = [];
-  if (!name)                                     errs.push('Pick a product.');
-  else if (!editing && !analysisProducts().some(p => p.name === name))
-                                                 errs.push('Pick a product from the list.');
-  if (isNaN(qty)  || qty  <= 0)  errs.push('Quantity must be a positive number.');
-  if (isNaN(cost) || cost < 0)   errs.push('Cost must be a non-negative number.');
-  if (errs.length) { errEl.textContent = errs.join(' '); errEl.style.display = 'block'; return; }
-  errEl.style.display = 'none';
-
-  if (editing) {
-    // Edit-in-place is a correction, not a buy event, so it does NOT append to the
-    // purchases log — the ledger records real buys/sells, and holdings stays the
-    // source of truth for the current position (the deliberate boundary of the
-    // parallel-log model). Only the aggregate is overridden.
-    state.holdings[name] = { quantity: qty, costBasis: cost };  // override exact
-    exitPortfolioEdit();
-  } else {
-    const ex = state.holdings[name];
-    if (ex) {
-      const totalQty = ex.quantity + qty;
-      const blended  = totalQty > 0 ? (ex.quantity * ex.costBasis + qty * cost) / totalQty : cost;
-      state.holdings[name] = { quantity: totalQty, costBasis: round2(blended) };
-    } else {
-      state.holdings[name] = { quantity: qty, costBasis: cost };
-    }
-    // Record the buy as its own ledger event (append-only) — the buy half the
-    // blended holding above would otherwise lose.
-    const purchase = {
-      id: (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2),
-      name, quantity: qty, unitPrice: round2(cost),
-      boughtOn: new Date().toISOString().slice(0, 10),
-    };
-    state.purchases.push(purchase);
-    persistPurchase(purchase);
-    sel.value = ''; qtyEl.value = ''; costEl.value = '';
-  }
-  renderPortfolio();
-  persistHolding(name);
-}
-
-function removeHolding(name) {
-  delete state.holdings[name];
-  if (state.portfolioEditName === name) exitPortfolioEdit();
-  renderPortfolio();
-  deleteHoldingRow(name);
-}
-
-// ── Auto-save: one row at a time (upsert on change, delete on remove). RLS
-// scopes every row to auth.uid(), so this only ever touches the caller's rows.
-async function persistHolding(name) {
-  if (!state.sbUser) return;
-  const id = state.sbProductIds[name];
-  const h  = state.holdings[name];
-  if (!id || !h) return;
-  const { error } = await state.sbClient.from('holdings')
-    .upsert({ user_id: state.sbUser.id, product_id: id, quantity: h.quantity, cost_basis: h.costBasis },
-            { onConflict: 'user_id,product_id' });
-  setStatus('portfolio-status', error ? '✕ Save failed: ' + error.message : '✓ Saved', !!error);
-}
-async function deleteHoldingRow(name) {
-  if (!state.sbUser) return;
-  const id = state.sbProductIds[name];
-  if (!id) return;
-  const { error } = await state.sbClient.from('holdings').delete()
-    .eq('user_id', state.sbUser.id).eq('product_id', id);
-  setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
-}
-
-// ── Sales / disposals (realised P&L) ──
-// Record a disposal at the holding's current weighted-average cost basis, then
-// draw the holding down (remove it when fully sold). The cost basis of the
-// remainder is unchanged — a partial sale doesn't move the weighted average.
-function commitSale() {
-  const name    = state.portfolioSellName;
-  const h       = state.holdings[name];
-  const qtyEl   = document.getElementById('portfolio-qty');
-  const priceEl = document.getElementById('portfolio-cost');   // repurposed: sale price
-  const errEl   = document.getElementById('portfolio-editor-error');
-  if (!h) { exitPortfolioEdit(); return; }
-  const qty   = parseFloat(qtyEl.value);
-  const price = parseFloat(priceEl.value);
-  const errs = [];
-  if (isNaN(qty) || qty <= 0)        errs.push('Quantity must be a positive number.');
-  else if (qty > h.quantity)         errs.push(`You only hold ${h.quantity}.`);
-  if (isNaN(price) || price < 0)     errs.push('Sale price must be a non-negative number.');
-  if (errs.length) { errEl.textContent = errs.join(' '); errEl.style.display = 'block'; return; }
-  errEl.style.display = 'none';
-
-  const sale = {
-    id: (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 's-' + Date.now() + '-' + Math.random().toString(36).slice(2),
-    name, quantity: qty, salePrice: round2(price), costBasis: h.costBasis,
-    soldOn: new Date().toISOString().slice(0, 10),
-  };
-  state.sales.push(sale);
-  persistSale(sale);
-
-  const remaining = round2(h.quantity - qty);
-  if (remaining > 0) { state.holdings[name] = { quantity: remaining, costBasis: h.costBasis }; persistHolding(name); }
-  else               { delete state.holdings[name]; deleteHoldingRow(name); }
-
-  exitPortfolioEdit();
-  renderPortfolio();
-}
-
-function removeSale(id) {
-  const i = state.sales.findIndex(s => s.id === id);
-  if (i < 0) return;
-  state.sales.splice(i, 1);
-  renderPortfolio();
-  deleteSaleRow(id);
-}
-
-async function persistSale(sale) {
-  if (!state.sbUser) return;
-  const pid = state.sbProductIds[sale.name];
-  if (!pid) return;
-  const { error } = await state.sbClient.from('sales').insert({
-    id: sale.id, user_id: state.sbUser.id, product_id: pid,
-    quantity: sale.quantity, sale_price: sale.salePrice, cost_basis: sale.costBasis, sold_on: sale.soldOn,
-  });
-  setStatus('portfolio-status', error ? '✕ Sale save failed: ' + error.message : '✓ Sale recorded', !!error);
-}
-async function deleteSaleRow(id) {
-  if (!state.sbUser) return;
-  const { error } = await state.sbClient.from('sales').delete().eq('user_id', state.sbUser.id).eq('id', id);
-  setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
-}
-
-// ── Purchases / buy events (the buy half of the Transaction Log) ──
-// Append-only, mirroring sales. A buy-more pushes a row here (commitHolding);
-// removePurchase drops just that ledger line (it does NOT touch the holding —
-// the log is a record beside the aggregate, not its source of truth).
-function removePurchase(id) {
-  const i = state.purchases.findIndex(p => p.id === id);
-  if (i < 0) return;
-  state.purchases.splice(i, 1);
-  renderPortfolio();
-  deletePurchaseRow(id);
-}
-async function persistPurchase(purchase) {
-  if (!state.sbUser) return;
-  const pid = state.sbProductIds[purchase.name];
-  if (!pid) return;
-  const { error } = await state.sbClient.from('purchases').insert({
-    id: purchase.id, user_id: state.sbUser.id, product_id: pid,
-    quantity: purchase.quantity, unit_price: purchase.unitPrice, bought_on: purchase.boughtOn,
-  });
-  setStatus('portfolio-status', error ? '✕ Buy save failed: ' + error.message : '✓ Buy recorded', !!error);
-}
-async function deletePurchaseRow(id) {
-  if (!state.sbUser) return;
-  const { error } = await state.sbClient.from('purchases').delete().eq('user_id', state.sbUser.id).eq('id', id);
-  setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
-}
-
-// Latest € price per product (the buy-side mark-to-market basis for the ledger).
-function latestPriceByName() {
-  const m = {};
-  state.products.forEach(p => { if (p.price != null) m[p.name] = p.price; });
-  return m;
-}
-
-// The Transaction Log — the unified buy/sell history (metrics.js buildLedger).
-// A sell shows realised P&L, a buy shows unrealised mark-to-market vs the latest
-// price; opening rows (a holding that predates the log) are reconstructed and
-// non-removable. Reads `purchases` + `sales`; wired from renderPortfolio().
-function renderLedger() {
-  const wrap  = document.getElementById('ledger-table-wrap');
-  const empty = document.getElementById('ledger-empty');
-  const tbody = document.getElementById('ledger-tbody');
-  const badge = document.getElementById('ledger-badge');
-  if (!tbody) return;
-  const all = buildLedger(state.purchases, state.sales, latestPriceByName());
-  if (badge) badge.textContent = all.length ? `${all.length} transaction${all.length === 1 ? '' : 's'}` : 'no transactions';
-  if (empty) empty.style.display = all.length ? 'none' : '';
-  if (wrap)  wrap.style.display  = all.length ? '' : 'none';
-  // Lead with the most recent few (already newest-first); "View all" expands.
-  const collapsed = all.length > LEDGER_TOP_N && !state.ledgerShowAll;
-  const rows = collapsed ? all.slice(0, LEDGER_TOP_N) : all;
-  const body = rows.map(e => {
-    const typeTxt = e.kind === 'sell' ? 'Sell' : (e.opening ? 'Buy · opening' : 'Buy');
-    const pnlCell = e.pnl == null
-      ? `<span style="color:var(--muted)">—</span>`
-      : `<span style="color:${pnlColor(e.pnl)}">${withSign(money(Math.abs(e.pnl)), e.pnl)}</span>`;
-    // Opening rows are a reconstruction of the current holding, so they can't be
-    // removed independently (that would desync from the holding).
-    const remove = e.opening ? ''
-      : `<button class="portfolio-remove-btn ledger-remove-btn" data-id="${e.id}" data-kind="${e.kind}" aria-label="Remove this ${e.kind} of ${e.name}">✕</button>`;
-    return `<tr>
-      <td>${e.date}</td>
-      <td class="product-name" title="${e.name}">${e.name}</td>
-      <td>${typeTxt}</td>
-      <td class="num">${fmt(e.quantity, 0)}</td>
-      <td class="num">${money(e.unitPrice)}</td>
-      <td class="num">${pnlCell}</td>
-      <td>${remove}</td>
-    </tr>`;
-  }).join('');
-  // A full-width footer toggle in its own row, matching the Holdings/Concentration
-  // "show all / show fewer" affordance (.board-more-btn).
-  const moreRow = all.length > LEDGER_TOP_N
-    ? `<tr class="ledger-more-row"><td colspan="7"><button type="button" class="board-more-btn ledger-toggle" data-show="${state.ledgerShowAll ? '0' : '1'}">${
-        state.ledgerShowAll ? `Show recent ${LEDGER_TOP_N} ▴` : `View all ${all.length} transactions ▾`}</button></td></tr>`
-    : '';
-  tbody.innerHTML = body + moreRow;
-  tbody.querySelectorAll('.ledger-remove-btn').forEach(btn =>
-    btn.addEventListener('click', () =>
-      btn.dataset.kind === 'sell' ? removeSale(btn.dataset.id) : removePurchase(btn.dataset.id)));
-  const toggle = tbody.querySelector('.ledger-toggle');
-  if (toggle) toggle.addEventListener('click', () => {
-    state.ledgerShowAll = toggle.dataset.show === '1';
-    renderLedger();
-  });
-}
-
-// Export the whole ledger as a CSV download — one row per transaction, canonical
-// € (everything is stored in €; the display currency is a render-time view). Same
-// one-function, client-side pattern as the .xlsx export.
-function exportLedgerCsv() {
-  const rows = buildLedger(state.purchases, state.sales, latestPriceByName());
-  const header = ['Date', 'Type', 'Product', 'Quantity', 'Unit Price (EUR)', 'Cost Basis (EUR)', 'P&L Kind', 'P&L (EUR)'];
-  const esc = v => {
-    const s = v == null ? '' : String(v);
-    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-  };
-  const lines = [header.join(',')];
-  rows.forEach(e => lines.push([
-    e.date,
-    e.kind === 'sell' ? 'Sell' : (e.opening ? 'Buy (opening)' : 'Buy'),
-    e.name, e.quantity, e.unitPrice, e.costBasis, e.pnlKind,
-    e.pnl == null ? '' : round2(e.pnl),
-  ].map(esc).join(',')));
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = 'transaction-log.csv';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 // Admin-only full-database backup (the free-tier stand-in for Supabase's paid
 // PITR). Reads every table the admin's session is allowed to read and downloads
@@ -2766,6 +2044,7 @@ async function downloadFullBackup() {
   }
 }
 
+// Portfolio editor wiring (the Portfolio tab itself is portfolio/*.js).
 document.getElementById('portfolio-add-btn').addEventListener('click', commitHolding);
 document.getElementById('portfolio-cancel-btn').addEventListener('click', exitPortfolioEdit);
 document.getElementById('ledger-csv-btn').addEventListener('click', exportLedgerCsv);
@@ -2773,178 +2052,7 @@ document.getElementById('ledger-csv-btn').addEventListener('click', exportLedger
 // ============================================================
 // PRICE ALERTS (signed-in only)
 // ============================================================
-// `alerts` (product name → { type:'fixed'|'fair', target €|null, pct %|null })
-// is the user's private watchlist. A FIXED alert triggers when the latest price
-// is at/below its € target; a FAIR alert triggers when the price is at least
-// `pct`% below the product's live fair price — which recomputes automatically as
-// the age fit moves, something a fixed target can't do. "newly crossed" means
-// the previous snapshot was still above the threshold. All derived here.
-function alertEntry(name) {
-  const a = state.alerts[name];
-  if (a == null) return null;
-  // Back-compat: a bare number is a legacy fixed € target.
-  return typeof a === 'number' ? { type: 'fixed', target: a, pct: null } : a;
-}
-
-// The effective € buy-below threshold for either alert type, or null if it
-// can't be computed yet (a fair alert on a product with no fair price).
-function alertTarget(name) {
-  const a = alertEntry(name);
-  if (!a) return null;
-  if (a.type === 'fair') {
-    const p = state.products.find(pp => pp.name === name);
-    return p ? fairAlertTarget(p.fairPrice, a.pct) : null;
-  }
-  return a.target;
-}
-
-function alertState(name) {
-  const a = alertEntry(name);
-  if (!a) return null;
-  const target = alertTarget(name);
-  const p = state.products.find(pp => pp.name === name);
-  const price = p && p.price != null ? p.price : null;
-  const hist = state.historicalData[name];
-  const past = hist ? hist.price.filter(v => v != null) : [];
-  const prev = past.length >= 2 ? past[past.length - 2] : null;
-  const triggered    = target != null && price != null && price <= target;
-  const newlyCrossed = triggered && prev != null && prev > target;
-  return { type: a.type, pct: a.pct, target, price, triggered, newlyCrossed };
-}
-
-function triggeredAlertCount() {
-  return Object.keys(state.alerts).filter(n => alertState(n)?.triggered).length;
-}
-
-// Bell for the All Products board: gold when a target was just crossed, muted
-// when the price is still at/below target. Empty when no alert is triggered.
-function alertFlag(name) {
-  const s = alertState(name);
-  if (!s || !s.triggered) return '';
-  const color = s.newlyCrossed ? 'var(--accent)' : 'var(--muted)';
-  const kind = s.type === 'fair' ? ` (≥${s.pct}% below fair)` : '';
-  const title = `Alert: ${money(s.price)} ≤ target ${money(s.target)}${kind}${s.newlyCrossed ? ' (just crossed)' : ''}`;
-  return `<span class="buy-flag" role="img" aria-label="${title}" style="color:${color}" title="${title}"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg></span>`;
-}
-
-// Fill the alert product picker's typeahead datalist (same pattern as the
-// Holdings editor). Alerts are for buyable sealed products; loose packs are
-// reference-only. The <input> keeps whatever the user typed.
-function populateAlertSelect() {
-  const list = document.getElementById('alert-product-options');
-  if (!list) return;
-  list.innerHTML = '';
-  analysisProducts().forEach(p => {
-    const opt = document.createElement('option');
-    opt.value = p.name;
-    list.appendChild(opt);
-  });
-}
-
-function renderAlerts() {
-  const tbody = document.getElementById('alerts-tbody');
-  const badge = document.getElementById('alerts-badge');
-  if (!tbody) return;
-  populateAlertSelect();
-
-  const names = Object.keys(state.alerts).sort((a, b) => {
-    // Triggered first, then by how far below target (deepest discount on top).
-    const sa = alertState(a), sb = alertState(b);
-    if (sa.triggered !== sb.triggered) return sa.triggered ? -1 : 1;
-    return (a.localeCompare(b));
-  });
-
-  const nTrig = triggeredAlertCount();
-  if (badge) {
-    badge.textContent = names.length
-      ? (nTrig ? `${nTrig} triggered` : 'none triggered')
-      : 'no alerts';
-    badge.style.color = nTrig ? 'var(--accent)' : 'var(--muted)';
-  }
-
-  tbody.innerHTML = names.length ? names.map(name => {
-    const s = alertState(name);
-    const p = state.products.find(pp => pp.name === name);
-    const type = p ? p.type : null;
-    const status = s.triggered
-      ? `<span style="color:var(--accent)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> ${s.newlyCrossed ? 'just hit' : 'at/below'}</span>`
-      : `<span style="color:var(--muted)">watching</span>`;
-    const targetLabel = s.type === 'fair'
-      ? `≥${s.pct}% below fair${s.target != null ? `<span style="color:var(--muted)"> · ${money(s.target)}</span>` : `<span style="color:var(--muted)"> · —</span>`}`
-      : (s.target != null ? money(s.target) : '—');
-    return `
-      <tr>
-        <td class="product-name" title="${name}">${name}</td>
-        <td>${typeBadge(type)}</td>
-        <td class="num">${s.price != null ? money(s.price) : '—'}</td>
-        <td class="num">${targetLabel}</td>
-        <td>${status}</td>
-        <td style="text-align:center"><button class="portfolio-remove-btn" data-alert="${name}" title="Remove alert">✕</button></td>
-      </tr>`;
-  }).join('')
-    : `<tr><td colspan="6"><div class="portfolio-empty">No alerts yet — pick a product and set a fixed € or fair-price target.</div></td></tr>`;
-
-  tbody.querySelectorAll('.portfolio-remove-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const name = btn.dataset.alert;
-      delete state.alerts[name];
-      renderAlerts();
-      updateTable();       // refresh the board's alert flags
-      deleteAlertRow(name); // auto-save
-    });
-  });
-}
-
-// Add or update an alert (fixed € target or % below fair price); auto-saves.
-function addOrUpdateAlert() {
-  const sel    = document.getElementById('alert-product-select');
-  const typeEl = document.getElementById('alert-type');
-  const targetEl = document.getElementById('alert-target');
-  const errEl  = document.getElementById('alert-editor-error');
-  const name   = sel.value.trim();
-  const type   = typeEl.value === 'fair' ? 'fair' : 'fixed';
-  const val    = parseFloat(targetEl.value);
-  const errs = [];
-  if (!name) errs.push('Pick a product.');
-  else if (!analysisProducts().some(p => p.name === name)) errs.push('Pick a product from the list.');
-  if (type === 'fixed') {
-    if (isNaN(val) || val < 0) errs.push('Buy-below € must be a non-negative number.');
-  } else {
-    if (isNaN(val) || val <= 0 || val > 90) errs.push('Percent below fair must be between 0 and 90.');
-  }
-  if (errs.length) { errEl.textContent = errs.join(' '); errEl.style.display = 'block'; return; }
-  errEl.style.display = 'none';
-  state.alerts[name] = type === 'fair'
-    ? { type: 'fair', target: null, pct: val }
-    : { type: 'fixed', target: val, pct: null };
-  sel.value = ''; targetEl.value = '';
-  renderAlerts();
-  updateTable();       // reflect the new flag on the board immediately
-  persistAlert(name);  // auto-save
-}
-
-// ── Auto-save alerts: one row at a time (upsert on change, delete on remove) ──
-async function persistAlert(name) {
-  if (!state.sbUser) return;
-  const id = state.sbProductIds[name];
-  const a = alertEntry(name);
-  if (id == null || a == null) return;
-  const { error } = await state.sbClient.from('alerts')
-    .upsert({ user_id: state.sbUser.id, product_id: id, alert_type: a.type,
-              target_price: a.type === 'fixed' ? a.target : null,
-              below_pct:    a.type === 'fair'  ? a.pct    : null },
-            { onConflict: 'user_id,product_id' });
-  setStatus('portfolio-status', error ? '✕ Save failed: ' + error.message : '✓ Saved', !!error);
-}
-async function deleteAlertRow(name) {
-  if (!state.sbUser) return;
-  const id = state.sbProductIds[name];
-  if (id == null) return;
-  const { error } = await state.sbClient.from('alerts').delete()
-    .eq('user_id', state.sbUser.id).eq('product_id', id);
-  setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
-}
-
+// The alerts themselves are portfolio/alerts.js; this is the editor wiring.
 document.getElementById('alert-add-btn').addEventListener('click', addOrUpdateAlert);
 document.getElementById('alert-type').addEventListener('change', e => {
   const fair = e.target.value === 'fair';
@@ -3495,7 +2603,7 @@ function relvalRowTr(r) {
 // ============================================================
 // The math lives in metrics.js (momentum()); this wrapper just resolves the
 // product's history from the app state.
-function computeMomentum(name) {
+export function computeMomentum(name) {
   return momentum(state.historicalData[name], state.histDates);
 }
 function renderMomentum() {
@@ -3570,7 +2678,7 @@ function momentumRowTr(p, m) {
 let drillPriceChart = null;
 let drillSvbChart   = null;
 
-function openDrill(name) {
+export function openDrill(name) {
   const p = state.products.find(pp => pp.name === name);
   if (!p) return;
   state.drillProduct = name;
@@ -3602,7 +2710,7 @@ const TCGDEX_SETS_URL = 'https://api.tcgdex.net/v2/en/sets';
 const normSetName = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 let setLogoMap = null;      // normalised set name → logo base URL (append .png)
 let setLogoPromise = null;
-function ensureSetLogos() {
+export function ensureSetLogos() {
   if (setLogoMap) return Promise.resolve(setLogoMap);
   if (setLogoPromise) return setLogoPromise;
   setLogoPromise = (async () => {
@@ -3636,11 +2744,11 @@ function ensureSetLogos() {
 // left "… Booster Bundle" and matched no set logo (and split the Display product
 // into its own board set-group). The (?:…)+ repetition peels every trailing
 // token — longer variants first so "Booster Bundle" wins over "Bundle".
-const SET_LOGO_SKU_RE = /(?:\s+(?:Elite Trainer Box|Booster Box|Booster Bundle|Booster Pack|Booster Display|ETB|Bundle|Display|Box|Pack))+\s*$/i;
+export const SET_LOGO_SKU_RE = /(?:\s+(?:Elite Trainer Box|Booster Box|Booster Bundle|Booster Pack|Booster Display|ETB|Bundle|Display|Box|Pack))+\s*$/i;
 const SET_LOGO_ALIASES = {
   // 'appnormalisedsetname': 'tcgdexnormalisedsetname',
 };
-function setLogoKey(productName) {
+export function setLogoKey(productName) {
   const key = normSetName(productName.replace(SET_LOGO_SKU_RE, '').trim());
   return SET_LOGO_ALIASES[key] || key;
 }
