@@ -1,0 +1,70 @@
+// The hardcoded fallback dataset: shown only when the workbook (and the cloud)
+// can't load, and then flagged by the "sample data" banner. Keep the three
+// mutually consistent. state.js starts from these; the loaders replace them.
+// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
+// nothing here runs at import time except building constants.
+
+export const sampleProducts = [
+  { name: "Team Up Booster Box", type: "BOX", release: "2019-02-01", age: 7.32, price: 8900, setVal: 7999, pricePerBooster: 247.2, svPerBooster: 32.4, ageWeight: 1, score: 32.4 },
+  { name: "Battle Styles Booster Box", type: "BOX", release: "2021-03-19", age: 5.16, price: 290, setVal: 570, pricePerBooster: 8.1, svPerBooster: 70.8, ageWeight: 1, score: 70.8 },
+  { name: "Chilling Reign Booster Box", type: "BOX", release: "2021-06-18", age: 4.91, price: 415, setVal: 1320, pricePerBooster: 11.5, svPerBooster: 114.5, ageWeight: 1, score: 114.5 },
+  { name: "Evolving Skies Booster Box", type: "BOX", release: "2021-08-27", age: 4.72, price: 2250, setVal: 4547, pricePerBooster: 62.5, svPerBooster: 72.8, ageWeight: 1, score: 72.8 },
+  { name: "Fusion Strike Booster Box", type: "BOX", release: "2021-11-12", age: 4.50, price: 800, setVal: 1502, pricePerBooster: 22.2, svPerBooster: 67.6, ageWeight: 1, score: 67.6 },
+  { name: "Brilliant Stars Booster Box", type: "BOX", release: "2022-02-25", age: 4.21, price: 500, setVal: 815, pricePerBooster: 13.9, svPerBooster: 58.7, ageWeight: 1, score: 58.7 },
+  { name: "Lost Origin Booster Box", type: "BOX", release: "2022-09-09", age: 3.67, price: 575, setVal: 1112, pricePerBooster: 16.0, svPerBooster: 69.6, ageWeight: 1, score: 69.6 },
+  { name: "Silver Tempest Booster Box", type: "BOX", release: "2022-11-11", age: 3.49, price: 390, setVal: 935, pricePerBooster: 10.8, svPerBooster: 86.3, ageWeight: 1, score: 86.3 },
+  { name: "Crown Zenith Elite Trainer Box", type: "ETB", release: "2023-01-20", age: 3.30, price: 250, setVal: 1575, pricePerBooster: 27.8, svPerBooster: 56.7, ageWeight: 1, score: 56.7 },
+  { name: "Scarlet & Violet Booster Box", type: "BOX", release: "2023-03-31", age: 3.10, price: 190, setVal: 644, pricePerBooster: 5.3, svPerBooster: 122.0, ageWeight: 1, score: 122.0 },
+  { name: "Paldea Evolved Booster Box", type: "BOX", release: "2023-06-09", age: 2.91, price: 320, setVal: 919, pricePerBooster: 8.9, svPerBooster: 103.4, ageWeight: 1, score: 103.4 },
+  { name: "Obsidian Flames Booster Box", type: "BOX", release: "2023-08-11", age: 2.73, price: 300, setVal: 263, pricePerBooster: 8.3, svPerBooster: 31.6, ageWeight: 1, score: 31.6 },
+  { name: "151 Booster Bundle", type: "BUNDLE", release: "2023-09-22", age: 2.62, price: 170, setVal: 1697, pricePerBooster: 28.3, svPerBooster: 59.9, ageWeight: 1, score: 59.9 },
+  { name: "Paradox Rift Booster Box", type: "BOX", release: "2023-11-03", age: 2.50, price: 205, setVal: 634, pricePerBooster: 5.7, svPerBooster: 111.3, ageWeight: 1, score: 111.3 },
+  { name: "Temporal Forces Booster Box", type: "BOX", release: "2024-03-22", age: 2.11, price: 200, setVal: 625, pricePerBooster: 5.6, svPerBooster: 112.5, ageWeight: 1, score: 112.5 },
+  { name: "Twilight Masquerade Booster Box", type: "BOX", release: "2024-05-24", age: 1.94, price: 245, setVal: 786, pricePerBooster: 6.8, svPerBooster: 115.5, ageWeight: 1, score: 115.5 },
+  { name: "Shrouded Fable Booster Bundle", type: "BUNDLE", release: "2024-08-02", age: 1.74, price: 35, setVal: 470, pricePerBooster: 5.8, svPerBooster: 80.6, ageWeight: 1, score: 80.6 },
+  { name: "Shrouded Fable Elite Trainer Box", type: "ETB", release: "2024-08-02", age: 1.74, price: 55, setVal: 470, pricePerBooster: 6.1, svPerBooster: 76.9, ageWeight: 1, score: 76.9 },
+  { name: "Surging Sparks Booster Box", type: "BOX", release: "2024-11-08", age: 1.47, price: 240, setVal: 952, pricePerBooster: 6.7, svPerBooster: 142.8, ageWeight: 0.98, score: 139.9 },
+  { name: "Prismatic Evolutions ETB", type: "ETB", release: "2025-01-17", age: 1.28, price: 210, setVal: 3087, pricePerBooster: 23.3, svPerBooster: 132.3, ageWeight: 0.85, score: 112.5 },
+  { name: "Prismatic Evolutions Booster Bundle", type: "BUNDLE", release: "2025-01-17", age: 1.28, price: 100, setVal: 3087, pricePerBooster: 16.7, svPerBooster: 185.2, ageWeight: 0.85, score: 157.4 },
+  { name: "Journey Together Booster Box", type: "BOX", release: "2025-03-28", age: 1.08, price: 170, setVal: 409, pricePerBooster: 4.7, svPerBooster: 86.6, ageWeight: 0.72, score: 62.4 },
+  { name: "Destined Rivals Booster Box", type: "BOX", release: "2025-05-30", age: 0.91, price: 370, setVal: 1916, pricePerBooster: 10.3, svPerBooster: 186.4, ageWeight: 0.60, score: 112.5 },
+  { name: "White Flare ETB", type: "ETB", release: "2025-07-18", age: 0.77, price: 85, setVal: 1591, pricePerBooster: 9.4, svPerBooster: 168.5, ageWeight: 0.51, score: 86.4 },
+  { name: "White Flare Booster Bundle", type: "BUNDLE", release: "2025-07-18", age: 0.77, price: 55, setVal: 1591, pricePerBooster: 9.2, svPerBooster: 173.6, ageWeight: 0.51, score: 89.0 },
+  { name: "Black Bolt ETB", type: "ETB", release: "2025-07-18", age: 0.77, price: 95, setVal: 1716, pricePerBooster: 10.6, svPerBooster: 162.6, ageWeight: 0.51, score: 83.4 },
+  { name: "Black Bolt Booster Bundle", type: "BUNDLE", release: "2025-07-18", age: 0.77, price: 65, setVal: 1716, pricePerBooster: 10.8, svPerBooster: 158.4, ageWeight: 0.51, score: 81.3 },
+  { name: "Mega Evolutions Booster Box", type: "BOX", release: "2025-09-26", age: 0.58, price: 250, setVal: 1305, pricePerBooster: 6.9, svPerBooster: 187.9, ageWeight: 0.38, score: 72.0 },
+  { name: "Phantasmal Flames Booster Box", type: "BOX", release: "2025-11-14", age: 0.44, price: 350, setVal: 1235, pricePerBooster: 9.7, svPerBooster: 127.0, ageWeight: 0.29, score: 37.2 },
+  { name: "Ascended Heroes ETB", type: "ETB", release: "2026-01-30", age: 0.23, price: 130, setVal: 4496, pricePerBooster: 14.4, svPerBooster: 311.3, ageWeight: 0.15, score: 46.7 },
+  { name: "Ascended Heroes Booster Bundle", type: "BUNDLE", release: "2026-01-30", age: 0.23, price: 80, setVal: 4496, pricePerBooster: 13.3, svPerBooster: 337.2, ageWeight: 0.15, score: 50.6 },
+];
+
+export const sampleHistoricalData = {
+  "Team Up Booster Box": { price: [7850, 7502, 7502, 8900], setVal: [7341, 7512, 7327, 7999] },
+  "Battle Styles Booster Box": { price: [283, 214, 260, 290], setVal: [578, 581, 555, 570] },
+  "Chilling Reign Booster Box": { price: [427, 408, 430, 415], setVal: [1319, 1329, 1228, 1320] },
+  "Evolving Skies Booster Box": { price: [1871, 2114, 2300, 2250], setVal: [4146, 4483, 4440, 4547] },
+  "Fusion Strike Booster Box": { price: [768, 729, 800, 800], setVal: [1527, 1505, 1455, 1502] },
+  "Brilliant Stars Booster Box": { price: [473, 509, 480, 500], setVal: [804, 789, 774, 815] },
+  "Lost Origin Booster Box": { price: [473, 615, 550, 575], setVal: [1038, 1023, 1048, 1112] },
+  "Silver Tempest Booster Box": { price: [370, 402, 350, 390], setVal: [817, 873, 867, 935] },
+  "Crown Zenith Elite Trainer Box": { price: [192, 220, 240, 250], setVal: [1382, 1454, 1465, 1575] },
+  "Scarlet & Violet Booster Box": { price: [181, 215, 190, 190], setVal: [550, 641, 622, 644] },
+  "Paldea Evolved Booster Box": { price: [null, 365, 320, 320], setVal: [null, 861, 853, 919] },
+  "Obsidian Flames Booster Box": { price: [null, 288, 269, 300], setVal: [null, 242, 246, 263] },
+  "151 Booster Bundle": { price: [106, 103, 140, 170], setVal: [1073, 1073, 1756, 1697] },
+  "Paradox Rift Booster Box": { price: [187, 237, 200, 205], setVal: [603, 606, 588, 634] },
+  "Temporal Forces Booster Box": { price: [205, 229, 195, 200], setVal: [609, 601, 601, 625] },
+  "Twilight Masquerade Booster Box": { price: [292, 259, 240, 245], setVal: [743, 778, 749, 786] },
+  "Surging Sparks Booster Box": { price: [221, 237, 220, 240], setVal: [953, 1032, 923, 952] },
+  "Prismatic Evolutions ETB": { price: [122, 121, 195, 210], setVal: [3043, 3122, 3064, 3087] },
+  "Prismatic Evolutions Booster Bundle": { price: [71, 70, 75, 80], setVal: [3043, 3122, 3064, 3087] },
+  "Journey Together Booster Box": { price: [340, 186, 170, 170], setVal: [1769, 402, 404, 409] },
+  "Destined Rivals Booster Box": { price: [94, 339, 390, 370], setVal: [1488, 1812, 1879, 1916] },
+  "White Flare ETB": { price: [76, 69, 65, 85], setVal: [1572, 1582, 1442, 1591] },
+  "Black Bolt ETB": { price: [221, 68, 75, 95], setVal: [1491, 1617, 1561, 1716] },
+  "Mega Evolutions Booster Box": { price: [181, 199, 230, 250], setVal: [967, 1489, 1290, 1305] },
+  "Phantasmal Flames Booster Box": { price: [null, 250, 250, 350], setVal: [null, 1396, 1091, 1235] },
+  "Ascended Heroes ETB": { price: [null, null, 100, 130], setVal: [null, null, 3867, 4496] },
+};
+
+export const sampleHistDates = ["2026-01-18", "2026-02-23", "2026-03-20", "2026-04-20"];

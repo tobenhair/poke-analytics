@@ -55,8 +55,8 @@ it is *not* recomputed there.
 
 ## The render-wiring invariant
 
-Rendering is a **state + render-function** pattern: module-level state
-(`activeType` — the global type filter, `sortKey`, `ageThreshold`, …)
+Rendering is a **state + render-function** pattern: app state in the one
+`state` object of `js/core/state.js` (`state.activeType` — the global type filter, `sortKey`, `ageThreshold`, …)
 plus render functions (`updateTable`, `updateKPIs`, `updateTopPicks`,
 `renderSVBChart`, `renderScatterChart`, `renderRelativeValue`, `renderMomentum`,
 `initScenario`, …) and the §06/§08 comparison controllers (`cmpHist`/`cmpSvb`,

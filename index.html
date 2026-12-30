@@ -1707,222 +1707,30 @@
 // script is a module so it can import them; that also means its top-level
 // declarations are module-scoped (not globals), which nothing else on the
 // page relies on — the inline handlers and the reveal script use only the DOM.
-import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, calcAgeWeight, recomputeScores, deriveProducts, linearFit, fairPrice, fairPriceMaxAge, fairAlertTarget, FAIR_PRICE_MIN_R2, fitConfidence, verdict, VERDICT, momentum, movingAverageSeries, trendDirection, buySignal, sellSignal, sellStrength, SELL, dataMaturity, ERAS, eraForRelease, groupStats, peerResiduals, scenarioOutcome, SCENARIO_SIGNAL, snapshotGaps, typeOutliers, setLabel, groupSets, groupEras, meanSeries, concentrationShares, rebalanceSuggestions, OVER_EXPOSED_SHARE, portfolioValueSeries, portfolioValueChange, realisedPnL, buildLedger } from './metrics.js';
+import { boostersFromType, resolveBoosters, typeCategory, typeLabel, TYPE_CATEGORIES, PRODUCT_TYPE_CODES, recomputeScores, deriveProducts, linearFit, fairPrice, fairPriceMaxAge, fairAlertTarget, FAIR_PRICE_MIN_R2, fitConfidence, verdict, VERDICT, momentum, movingAverageSeries, trendDirection, buySignal, sellSignal, sellStrength, SELL, dataMaturity, ERAS, eraForRelease, groupStats, peerResiduals, scenarioOutcome, snapshotGaps, typeOutliers, setLabel, groupSets, groupEras, meanSeries, concentrationShares, rebalanceSuggestions, OVER_EXPOSED_SHARE, portfolioValueSeries, portfolioValueChange, realisedPnL, buildLedger } from './metrics.js';
+import { initRangePills, rangeBounds, registerRangeTarget, syncRangePills, timePoints, timeTooltipTitle, timeXScale } from './js/charts/time-axis.js';
+import { escHtml, fmt, money, round2, safeUrl, symFmt, typeBadge, withSign } from './js/core/format.js';
+import { CURRENCY_META, curMeta, fetchFxRates, fxRate } from './js/core/fx.js';
+import { closeOverlay, dismissTopOverlay, focusablesIn, openOverlay, registerOverlayCloser, topOverlay } from './js/core/overlays.js';
+import { CATEGORY_COLOR, COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha, categoryColor, pnlColor, scoreColor, toneColor } from './js/core/palette.js';
+import { state } from './js/core/state.js';
 
 // ============================================================
-// DATA
+// DATA & STATE
 // ============================================================
-const products = [
-  { name: "Team Up Booster Box", type: "BOX", release: "2019-02-01", age: 7.32, price: 8900, setVal: 7999, pricePerBooster: 247.2, svPerBooster: 32.4, ageWeight: 1, score: 32.4 },
-  { name: "Battle Styles Booster Box", type: "BOX", release: "2021-03-19", age: 5.16, price: 290, setVal: 570, pricePerBooster: 8.1, svPerBooster: 70.8, ageWeight: 1, score: 70.8 },
-  { name: "Chilling Reign Booster Box", type: "BOX", release: "2021-06-18", age: 4.91, price: 415, setVal: 1320, pricePerBooster: 11.5, svPerBooster: 114.5, ageWeight: 1, score: 114.5 },
-  { name: "Evolving Skies Booster Box", type: "BOX", release: "2021-08-27", age: 4.72, price: 2250, setVal: 4547, pricePerBooster: 62.5, svPerBooster: 72.8, ageWeight: 1, score: 72.8 },
-  { name: "Fusion Strike Booster Box", type: "BOX", release: "2021-11-12", age: 4.50, price: 800, setVal: 1502, pricePerBooster: 22.2, svPerBooster: 67.6, ageWeight: 1, score: 67.6 },
-  { name: "Brilliant Stars Booster Box", type: "BOX", release: "2022-02-25", age: 4.21, price: 500, setVal: 815, pricePerBooster: 13.9, svPerBooster: 58.7, ageWeight: 1, score: 58.7 },
-  { name: "Lost Origin Booster Box", type: "BOX", release: "2022-09-09", age: 3.67, price: 575, setVal: 1112, pricePerBooster: 16.0, svPerBooster: 69.6, ageWeight: 1, score: 69.6 },
-  { name: "Silver Tempest Booster Box", type: "BOX", release: "2022-11-11", age: 3.49, price: 390, setVal: 935, pricePerBooster: 10.8, svPerBooster: 86.3, ageWeight: 1, score: 86.3 },
-  { name: "Crown Zenith Elite Trainer Box", type: "ETB", release: "2023-01-20", age: 3.30, price: 250, setVal: 1575, pricePerBooster: 27.8, svPerBooster: 56.7, ageWeight: 1, score: 56.7 },
-  { name: "Scarlet & Violet Booster Box", type: "BOX", release: "2023-03-31", age: 3.10, price: 190, setVal: 644, pricePerBooster: 5.3, svPerBooster: 122.0, ageWeight: 1, score: 122.0 },
-  { name: "Paldea Evolved Booster Box", type: "BOX", release: "2023-06-09", age: 2.91, price: 320, setVal: 919, pricePerBooster: 8.9, svPerBooster: 103.4, ageWeight: 1, score: 103.4 },
-  { name: "Obsidian Flames Booster Box", type: "BOX", release: "2023-08-11", age: 2.73, price: 300, setVal: 263, pricePerBooster: 8.3, svPerBooster: 31.6, ageWeight: 1, score: 31.6 },
-  { name: "151 Booster Bundle", type: "BUNDLE", release: "2023-09-22", age: 2.62, price: 170, setVal: 1697, pricePerBooster: 28.3, svPerBooster: 59.9, ageWeight: 1, score: 59.9 },
-  { name: "Paradox Rift Booster Box", type: "BOX", release: "2023-11-03", age: 2.50, price: 205, setVal: 634, pricePerBooster: 5.7, svPerBooster: 111.3, ageWeight: 1, score: 111.3 },
-  { name: "Temporal Forces Booster Box", type: "BOX", release: "2024-03-22", age: 2.11, price: 200, setVal: 625, pricePerBooster: 5.6, svPerBooster: 112.5, ageWeight: 1, score: 112.5 },
-  { name: "Twilight Masquerade Booster Box", type: "BOX", release: "2024-05-24", age: 1.94, price: 245, setVal: 786, pricePerBooster: 6.8, svPerBooster: 115.5, ageWeight: 1, score: 115.5 },
-  { name: "Shrouded Fable Booster Bundle", type: "BUNDLE", release: "2024-08-02", age: 1.74, price: 35, setVal: 470, pricePerBooster: 5.8, svPerBooster: 80.6, ageWeight: 1, score: 80.6 },
-  { name: "Shrouded Fable Elite Trainer Box", type: "ETB", release: "2024-08-02", age: 1.74, price: 55, setVal: 470, pricePerBooster: 6.1, svPerBooster: 76.9, ageWeight: 1, score: 76.9 },
-  { name: "Surging Sparks Booster Box", type: "BOX", release: "2024-11-08", age: 1.47, price: 240, setVal: 952, pricePerBooster: 6.7, svPerBooster: 142.8, ageWeight: 0.98, score: 139.9 },
-  { name: "Prismatic Evolutions ETB", type: "ETB", release: "2025-01-17", age: 1.28, price: 210, setVal: 3087, pricePerBooster: 23.3, svPerBooster: 132.3, ageWeight: 0.85, score: 112.5 },
-  { name: "Prismatic Evolutions Booster Bundle", type: "BUNDLE", release: "2025-01-17", age: 1.28, price: 100, setVal: 3087, pricePerBooster: 16.7, svPerBooster: 185.2, ageWeight: 0.85, score: 157.4 },
-  { name: "Journey Together Booster Box", type: "BOX", release: "2025-03-28", age: 1.08, price: 170, setVal: 409, pricePerBooster: 4.7, svPerBooster: 86.6, ageWeight: 0.72, score: 62.4 },
-  { name: "Destined Rivals Booster Box", type: "BOX", release: "2025-05-30", age: 0.91, price: 370, setVal: 1916, pricePerBooster: 10.3, svPerBooster: 186.4, ageWeight: 0.60, score: 112.5 },
-  { name: "White Flare ETB", type: "ETB", release: "2025-07-18", age: 0.77, price: 85, setVal: 1591, pricePerBooster: 9.4, svPerBooster: 168.5, ageWeight: 0.51, score: 86.4 },
-  { name: "White Flare Booster Bundle", type: "BUNDLE", release: "2025-07-18", age: 0.77, price: 55, setVal: 1591, pricePerBooster: 9.2, svPerBooster: 173.6, ageWeight: 0.51, score: 89.0 },
-  { name: "Black Bolt ETB", type: "ETB", release: "2025-07-18", age: 0.77, price: 95, setVal: 1716, pricePerBooster: 10.6, svPerBooster: 162.6, ageWeight: 0.51, score: 83.4 },
-  { name: "Black Bolt Booster Bundle", type: "BUNDLE", release: "2025-07-18", age: 0.77, price: 65, setVal: 1716, pricePerBooster: 10.8, svPerBooster: 158.4, ageWeight: 0.51, score: 81.3 },
-  { name: "Mega Evolutions Booster Box", type: "BOX", release: "2025-09-26", age: 0.58, price: 250, setVal: 1305, pricePerBooster: 6.9, svPerBooster: 187.9, ageWeight: 0.38, score: 72.0 },
-  { name: "Phantasmal Flames Booster Box", type: "BOX", release: "2025-11-14", age: 0.44, price: 350, setVal: 1235, pricePerBooster: 9.7, svPerBooster: 127.0, ageWeight: 0.29, score: 37.2 },
-  { name: "Ascended Heroes ETB", type: "ETB", release: "2026-01-30", age: 0.23, price: 130, setVal: 4496, pricePerBooster: 14.4, svPerBooster: 311.3, ageWeight: 0.15, score: 46.7 },
-  { name: "Ascended Heroes Booster Bundle", type: "BUNDLE", release: "2026-01-30", age: 0.23, price: 80, setVal: 4496, pricePerBooster: 13.3, svPerBooster: 337.2, ageWeight: 0.15, score: 50.6 },
-];
-
-const historicalData = {
-  "Team Up Booster Box": { price: [7850, 7502, 7502, 8900], setVal: [7341, 7512, 7327, 7999] },
-  "Battle Styles Booster Box": { price: [283, 214, 260, 290], setVal: [578, 581, 555, 570] },
-  "Chilling Reign Booster Box": { price: [427, 408, 430, 415], setVal: [1319, 1329, 1228, 1320] },
-  "Evolving Skies Booster Box": { price: [1871, 2114, 2300, 2250], setVal: [4146, 4483, 4440, 4547] },
-  "Fusion Strike Booster Box": { price: [768, 729, 800, 800], setVal: [1527, 1505, 1455, 1502] },
-  "Brilliant Stars Booster Box": { price: [473, 509, 480, 500], setVal: [804, 789, 774, 815] },
-  "Lost Origin Booster Box": { price: [473, 615, 550, 575], setVal: [1038, 1023, 1048, 1112] },
-  "Silver Tempest Booster Box": { price: [370, 402, 350, 390], setVal: [817, 873, 867, 935] },
-  "Crown Zenith Elite Trainer Box": { price: [192, 220, 240, 250], setVal: [1382, 1454, 1465, 1575] },
-  "Scarlet & Violet Booster Box": { price: [181, 215, 190, 190], setVal: [550, 641, 622, 644] },
-  "Paldea Evolved Booster Box": { price: [null, 365, 320, 320], setVal: [null, 861, 853, 919] },
-  "Obsidian Flames Booster Box": { price: [null, 288, 269, 300], setVal: [null, 242, 246, 263] },
-  "151 Booster Bundle": { price: [106, 103, 140, 170], setVal: [1073, 1073, 1756, 1697] },
-  "Paradox Rift Booster Box": { price: [187, 237, 200, 205], setVal: [603, 606, 588, 634] },
-  "Temporal Forces Booster Box": { price: [205, 229, 195, 200], setVal: [609, 601, 601, 625] },
-  "Twilight Masquerade Booster Box": { price: [292, 259, 240, 245], setVal: [743, 778, 749, 786] },
-  "Surging Sparks Booster Box": { price: [221, 237, 220, 240], setVal: [953, 1032, 923, 952] },
-  "Prismatic Evolutions ETB": { price: [122, 121, 195, 210], setVal: [3043, 3122, 3064, 3087] },
-  "Prismatic Evolutions Booster Bundle": { price: [71, 70, 75, 80], setVal: [3043, 3122, 3064, 3087] },
-  "Journey Together Booster Box": { price: [340, 186, 170, 170], setVal: [1769, 402, 404, 409] },
-  "Destined Rivals Booster Box": { price: [94, 339, 390, 370], setVal: [1488, 1812, 1879, 1916] },
-  "White Flare ETB": { price: [76, 69, 65, 85], setVal: [1572, 1582, 1442, 1591] },
-  "Black Bolt ETB": { price: [221, 68, 75, 95], setVal: [1491, 1617, 1561, 1716] },
-  "Mega Evolutions Booster Box": { price: [181, 199, 230, 250], setVal: [967, 1489, 1290, 1305] },
-  "Phantasmal Flames Booster Box": { price: [null, 250, 250, 350], setVal: [null, 1396, 1091, 1235] },
-  "Ascended Heroes ETB": { price: [null, null, 100, 130], setVal: [null, null, 3867, 4496] },
-};
-
-let histDates = ["2026-01-18", "2026-02-23", "2026-03-20", "2026-04-20"];
-
-// ============================================================
-// STATE
-// ============================================================
-let activeType = "ALL";
-let activeEra = "ALL";     // Era scope filter (an ERAS key or 'ALL') — a second scoping axis
-                           // beside the type filter, narrowing every analytical view via visibleProducts()
-let sortKey = "score";
-let searchTerm = "";      // Board name/set search (case-insensitive substring)
-let verdictFilter = "all"; // Board filter by verdict tone: all | good | neutral | bad
-// Additional combinable scope facets (faceted filtering). Like activeType/activeEra
-// these are applied in visibleProducts() (via passesScope), so they narrow every
-// analytical view, not just the board. activeSet is a setLogoKey; the price/age
-// ranges are canonical € / years (null = open end) — typed inputs stay € like the
-// rest of Data Entry / cost basis. Each discrete facet shows a live match count.
-let activeSet = "ALL";        // Set scope filter (a setLogoKey or 'ALL')
-let priceMin = null, priceMax = null;   // Price range facet (€)
-let ageMin   = null, ageMax   = null;   // Age range facet (years)
-// Cross-filtering (PowerBI-style): one shared selection of product names, edited
-// by a checkbox on every board row *and* the comparison charts' own pickers, that
-// drives every chart at once — both comparison views plot it in Product mode and
-// the §02 scatter cross-highlights it. Session-only. Capped at the chart's series
-// palette (COMPARE_CAP) so the selection and what's charted never diverge.
-const selectedProducts = new Set();
-// The board is a collapsible Era → Set → Product tree. Default: a pure era
-// overview — every era collapsed, so the page opens on ~5 era headline rows and
-// you expand down to sets then products. These hold the *expanded* keys (era key,
-// and `${eraKey}::${setKey}`); a live search force-expands everything so matches
-// are visible.
-let expandedEras = new Set();
-let expandedSets = new Set();
-// The §04 Relative Value and §06 Momentum tables reuse the same Era → Set →
-// Product tree (renderGroupTree) and so keep their own independent expand state,
-// also opening as a pure era overview.
-let relvalExpandedEras   = new Set();
-let relvalExpandedSets   = new Set();
-let momentumExpandedEras = new Set();
-let momentumExpandedSets = new Set();
-// §01 The Board is one panel with three lenses (Value / Relative / Momentum),
-// each its own table under a shared pill toggle. This holds the active lens;
-// applyBoardLens() shows the matching table-wrap and renderBoard() renders it.
-let boardLens = 'value'; // 'value' | 'relative' | 'momentum'
-// Top-N + "show all": the board leads with the best BOARD_TOP_N products (flat, in
-// the active sort order) and expands to the full Era→Set→Product tree on demand —
-// generalising the "Where to start" shortlist to every lens. A live search bypasses
-// the cap (it force-expands the tree so all matches show). Shared across lenses.
-let boardShowAll = false;
-let showMoreFilters = false;   // the "More filters" advanced-facet disclosure
-// The Relative/Momentum lenses carry a set-vs-product comparison bar chart
-// (renderBoardLensChart); this is its roll-up mode, Sets by default.
-let boardChartMode = 'set'; // 'set' | 'product'
-let ageThreshold = 1; // years until age weight reaches 1.0 (default)
-// The age-fit line (SV/Booster ~ age) with its R², recomputed once per data
-// load by recomputeFit(). Shared by the board's fair price, the scatter overlay
-// and the relative-value table so they can never disagree about the fit.
-let ageFit = null;
-// Signed-in user's private portfolio (name → { quantity, costBasis }) and price
-// alerts (name → buy-below target €). Populated by loadFromSupabase(); empty in
-// static/xlsx mode. Declared here — before the render functions and INIT that
-// read them (renderPortfolio/renderAlerts, and updateTable via alertFlag).
-let holdings = {};
-let alerts = {};
-// The Holdings list leads with a condensed "Most Valuable" list (top
-// MOST_VALUABLE_N by current value) so a large portfolio doesn't push the
-// sections below off-screen; "View all" expands to the full card grid.
-// Only condensed when there are more than MOST_VALUABLE_N holdings.
-let portfolioShowAll = false;
+// The sample dataset is js/core/sample-data.js. Every piece of mutable app state
+// is one object in js/core/state.js, read and written as `state.x`.
 const MOST_VALUABLE_N = 4;
 // Concentration & Rebalance: each bucket group (set / release year / type) leads
 // with its top CONC_TOP_N buckets by value and expands per-group on demand, so a
 // portfolio spread across many sets/years doesn't make the section a long scroll.
 const CONC_TOP_N = 4;
-const balancerShowAll = { set: false, era: false, type: false };
-// Signed-in user's recorded disposals (append-only). Each: { id, name, quantity,
-// salePrice, costBasis, soldOn }. Populated by loadFromSupabase(); drives the
-// Realised Profit & Loss summary tile (metrics.js realisedPnL) and the sell
-// lines of the Transaction Log (buildLedger).
-let sales = [];
-// Signed-in user's recorded buy events (append-only). Each: { id, name, quantity,
-// unitPrice, boughtOn }. holdings stays the source of truth for the current
-// position; this is the buy-side event log the Transaction Log reads (with sales)
-// via metrics.js buildLedger(). A buy-more appends here; an edit-in-place (a
-// correction, not an event) does not — so the two can differ by design.
-let purchases = [];
 // The Transaction Log leads with the most recent LEDGER_TOP_N and expands to the
 // full history on demand (like the Holdings "Most Valuable" and Concentration
 // "top N" collapses), so a long ledger doesn't dominate the bottom of the tab.
 const LEDGER_TOP_N = 5;
-let ledgerShowAll = false;
 
-// ============================================================
-// HELPERS
-// ============================================================
-function fmt(v, dec=0) {
-  if (v == null || isNaN(v)) return '—';
-  return v.toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-}
-
-// ============================================================
-// PALETTE — read from the CSS tokens, never re-typed
-// ============================================================
-// Chart.js needs concrete colour strings, which is how a *second* palette grew
-// here: #4fc3f7 / #81c784 / #f5c842 / #e8473f, near-duplicates of --accent3 /
-// --accent4 / --accent / --accent2. They sat side by side on one screen — a BOX
-// badge at #5cc7f2 above its own chart series at #4fc3f7 — close enough to read
-// as a rendering bug. Resolving the tokens at runtime means there is one
-// palette, defined once in :root, and a token edit reaches the charts too.
-const CSS_VARS = getComputedStyle(document.documentElement);
-const token = name => CSS_VARS.getPropertyValue(name).trim();
-const COLOR = {
-  gold:  token('--accent'),    // primary / BUNDLE / emphasis
-  red:   token('--accent2'),   // negative
-  blue:  token('--accent3'),   // neutral / BOX
-  green: token('--accent4'),   // positive / ETB
-  purple: token('--accent5'),  // COLLECTION (variable-pack sets)
-  muted: token('--muted'),     // axis labels that name data (product, currency)
-  axis:  token('--chart-axis'),// grid/tick chrome, a step below muted
-};
-// Per-category colour, shared by every chart that colours by product type and by
-// the .type-* badges. Keyed by the filter bucket (typeCategory), so an ETB10
-// draws green like an ETB. PACK has no semantic hue → neutral muted.
-const CATEGORY_COLOR = { BOX: COLOR.blue, ETB: COLOR.green, BUNDLE: COLOR.gold, COLLECTION: COLOR.purple, PACK: COLOR.muted };
-const categoryColor = type => CATEGORY_COLOR[typeCategory(type)] || COLOR.muted;
-
-// One definition of the product-type badge, so every listing renders it the
-// same way: category tint (.type-BOX/ETB/BUNDLE/PACK) + the type's short label.
-// The four category codes are themselves valid type codes, so passing a bucket
-// (e.g. a rebalance suggestion's category) renders correctly too.
-function typeBadge(type) {
-  if (type == null || type === '' || type === '—') return '—';
-  const cat = typeCategory(type) || 'PACK';
-  return `<span class="type-badge type-${cat}">${typeLabel(type)}</span>`;
-}
-// Chart fills want the same hue at low alpha. #rrggbb → rgba(), so the fill can
-// never drift from the line it belongs to.
-const alpha = (hex, a) => {
-  const h = hex.replace('#', '');
-  const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-};
-
-function scoreColor(score) {
-  if (score >= 120) return COLOR.green;
-  if (score >= 80) return COLOR.gold;
-  if (score >= 50) return COLOR.blue;
-  return COLOR.red;
-}
+// Helpers: formatters are js/core/format.js, colours js/core/palette.js.
 
 // Loose booster packs (type PACK, one per set) are tracked as products so their
 // price and history round-trip through the same load/save path as everything
@@ -1933,7 +1741,7 @@ function scoreColor(score) {
 // analytical pool (board, KPIs, charts, age-fit, top picks, alerts, demo) derives
 // from this helper, so a pack can never leak into a ranking or chart.
 function analysisProducts() {
-  return products.filter(p => typeCategory(p.type) !== 'PACK');
+  return state.products.filter(p => typeCategory(p.type) !== 'PACK');
 }
 
 // The loose single-pack reference price for a sealed product: the PACK-type
@@ -1945,7 +1753,7 @@ function analysisProducts() {
 function loosePackFor(p) {
   if (!p || typeCategory(p.type) === 'PACK') return null;
   const key = setLogoKey(p.name);
-  const pack = products.find(q => typeCategory(q.type) === 'PACK' && setLogoKey(q.name) === key);
+  const pack = state.products.find(q => typeCategory(q.type) === 'PACK' && setLogoKey(q.name) === key);
   return pack && pack.price != null ? { price: pack.price, name: pack.name } : null;
 }
 
@@ -1953,14 +1761,14 @@ function getFiltered() {
   // Start from the shared type+era scoped pool so the board's Value lens narrows
   // exactly like every chart; then apply the board-only search/verdict/sort.
   let data = [...visibleProducts()];
-  const q = searchTerm.trim().toLowerCase();
+  const q = state.searchTerm.trim().toLowerCase();
   if (q) data = data.filter(p => p.name.toLowerCase().includes(q));
-  if (verdictFilter !== 'all') data = data.filter(p => p.verdict && p.verdict.tone === verdictFilter);
+  if (state.verdictFilter !== 'all') data = data.filter(p => p.verdict && p.verdict.tone === state.verdictFilter);
   data.sort((a, b) => {
-    if (sortKey === 'score') return b.score - a.score;
+    if (state.sortKey === 'score') return b.score - a.score;
     // Best deal first, by verdict rank (which folds in the fair-price gap and
     // the weak-fit handling), tie-broken by the raw gap to fair price.
-    if (sortKey === 'fair-gap') {
+    if (state.sortKey === 'fair-gap') {
       const ar = a.verdict ? a.verdict.rank : 2.5;
       const br = b.verdict ? b.verdict.rank : 2.5;
       if (ar !== br) return ar - br;
@@ -1968,11 +1776,11 @@ function getFiltered() {
       const bv = b.fairGap == null ? Infinity : b.fairGap;
       return av - bv;
     }
-    if (sortKey === 'set-value-booster') return b.svPerBooster - a.svPerBooster;
-    if (sortKey === 'price-asc') return a.price - b.price;
-    if (sortKey === 'price-desc') return b.price - a.price;
-    if (sortKey === 'age') return b.age - a.age;
-    if (sortKey === 'newest') return new Date(b.release) - new Date(a.release);
+    if (state.sortKey === 'set-value-booster') return b.svPerBooster - a.svPerBooster;
+    if (state.sortKey === 'price-asc') return a.price - b.price;
+    if (state.sortKey === 'price-desc') return b.price - a.price;
+    if (state.sortKey === 'age') return b.age - a.age;
+    if (state.sortKey === 'newest') return new Date(b.release) - new Date(a.release);
     return 0;
   });
   return data;
@@ -1997,20 +1805,19 @@ function visibleProducts() {
 // live outside this predicate. The age-fit still reads the whole analysisProducts()
 // catalogue, so scoping the display here never moves a fair price.
 function passesScope(p, skip) {
-  if (skip !== 'type'  && activeType !== 'ALL' && typeCategory(p.type) !== activeType) return false;
-  if (skip !== 'era'   && activeEra  !== 'ALL' && (eraForRelease(p.release) || {}).key !== activeEra) return false;
-  if (skip !== 'set'   && activeSet  !== 'ALL' && setLogoKey(p.name) !== activeSet) return false;
+  if (skip !== 'type'  && state.activeType !== 'ALL' && typeCategory(p.type) !== state.activeType) return false;
+  if (skip !== 'era'   && state.activeEra  !== 'ALL' && (eraForRelease(p.release) || {}).key !== state.activeEra) return false;
+  if (skip !== 'set'   && state.activeSet  !== 'ALL' && setLogoKey(p.name) !== state.activeSet) return false;
   if (skip !== 'price') {
-    if (priceMin != null && p.price < priceMin) return false;
-    if (priceMax != null && p.price > priceMax) return false;
+    if (state.priceMin != null && p.price < state.priceMin) return false;
+    if (state.priceMax != null && p.price > state.priceMax) return false;
   }
   if (skip !== 'age') {
-    if (ageMin != null && p.age < ageMin) return false;
-    if (ageMax != null && p.age > ageMax) return false;
+    if (state.ageMin != null && p.age < state.ageMin) return false;
+    if (state.ageMax != null && p.age > state.ageMax) return false;
   }
   return true;
 }
-
 
 // ── Date formatting helpers (ISO 8601: YYYY-MM-DD) ───────────
 function formatISO(d) {
@@ -2053,14 +1860,14 @@ function recomputeFit() {
   // magnitude higher (no box premium) and would wreck the age fit. Packs are
   // reference data, so they get no fair price / verdict stamped either.
   const pool = analysisProducts();
-  ageFit = linearFit(pool.map(p => ({ x: p.age, y: p.svPerBooster })));
+  state.ageFit = linearFit(pool.map(p => ({ x: p.age, y: p.svPerBooster })));
   pool.forEach(p => {
     // The workbook path stamps p.boosters via deriveProducts(); the hardcoded
     // fallback array omits it. resolveBoosters honours a per-product `packs`
     // override (variable-pack COLLECTION) and falls back to the type default, so
     // fair price works identically across both data sources.
     if (p.boosters == null) p.boosters = resolveBoosters(p);
-    const fp = fairPrice(p, ageFit);
+    const fp = fairPrice(p, state.ageFit);
     p.fairPrice = fp ? parseFloat(fp.fair.toFixed(0)) : null;
     p.fairGap   = fp && fp.gapPct != null ? parseFloat(fp.gapPct.toFixed(0)) : null;
     // Board verdict: synthesise the fair-price gap with drawdown and set-value
@@ -2070,7 +1877,7 @@ function recomputeFit() {
     // sellStrength() without recomputing momentum in a sort comparator. runUp is
     // the un-backed run-up flag (price rose, set value didn't follow); change30d
     // is its magnitude over the trailing 30 days.
-    p.runUp     = sellSignal(historicalData[p.name]);
+    p.runUp     = sellSignal(state.historicalData[p.name]);
     p.change30d = m ? m.change30d : null;
     p.verdict = verdict({
       fairGap:     p.fairGap,
@@ -2085,7 +1892,7 @@ function recomputeFit() {
 // Is the current fit tight enough to trust the fair price? Drives the greyed,
 // low-confidence rendering when it isn't.
 function fairPriceTrusted() {
-  return !!ageFit && ageFit.r2 >= FAIR_PRICE_MIN_R2;
+  return !!state.ageFit && state.ageFit.r2 >= FAIR_PRICE_MIN_R2;
 }
 
 // ============================================================
@@ -2127,7 +1934,6 @@ function updateKPIs() {
 // agree. Age-penalised newcomers (ageWeight < 1) are pulled into a "high raw
 // value, but new" group so a shiny unsettled set can't masquerade as the top pick
 // — the divergence the age weight exists to create is shown, not hidden.
-let startLens = 'safe';        // 'safe' | 'deal' | 'value' | 'sell'
 const START_COUNT = 5;
 // The sell lens is the exit-side mirror: it ranks by sellStrength() (most
 // sell-worthy first), so its sort reads high→low like value/deal's own leaders.
@@ -2235,7 +2041,7 @@ function renderOverview() {
   // trustworthy, so fall back to the safe pick and say so. The Sell lens keeps
   // ranking (sellStrength drops the fair term itself when the fit is weak — the
   // same honesty rule), but says it's leaning on run-ups alone.
-  let lens = startLens, fitNote = '';
+  let lens = state.startLens, fitNote = '';
   if (lens === 'deal' && !trusted) {
     lens = 'safe';
     fitNote = ' The age fit is too weak to price against right now, so this falls back to the safe pick.';
@@ -2286,7 +2092,7 @@ function renderOverview() {
 // scope every lens.
 function syncBoardLensPills() {
   document.querySelectorAll('#board-lens .pill').forEach(p => {
-    const on = p.dataset.lens === boardLens;
+    const on = p.dataset.lens === state.boardLens;
     p.classList.toggle('active', on);
     p.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
@@ -2298,10 +2104,10 @@ function syncBoardLensPills() {
 // re-render rather than three up front.
 function applyBoardLens() {
   syncBoardLensPills();
-  const isValue = boardLens === 'value';
+  const isValue = state.boardLens === 'value';
   document.getElementById('board-view-value').hidden    = !isValue;
-  document.getElementById('board-view-relative').hidden = boardLens !== 'relative';
-  document.getElementById('board-view-momentum').hidden = boardLens !== 'momentum';
+  document.getElementById('board-view-relative').hidden = state.boardLens !== 'relative';
+  document.getElementById('board-view-momentum').hidden = state.boardLens !== 'momentum';
   document.querySelectorAll('.value-lens-ctrl').forEach(el => { el.hidden = !isValue; });
   // Only the wide 9-column Value lens can overflow a phone; the other two drop
   // to two columns and fit, so their swipe hint would be a lie.
@@ -2315,11 +2121,11 @@ function applyBoardLens() {
 // the shared badge + lens-hint line. Called on lens switch and by every path
 // that re-renders the board (INIT, applyNewData, type/currency/age changes).
 function renderBoard() {
-  if (boardLens === 'value')      updateTable();
-  else if (boardLens === 'relative') renderRelativeValue();
+  if (state.boardLens === 'value')      updateTable();
+  else if (state.boardLens === 'relative') renderRelativeValue();
   else                            renderMomentum();
   // Relative/Momentum also carry the set-vs-product comparison chart.
-  if (boardLens !== 'value') renderBoardLensChart();
+  if (state.boardLens !== 'value') renderBoardLensChart();
 }
 
 function setBoardHint(text) {
@@ -2347,14 +2153,14 @@ function shortProductName(name) {
 function renderBoardLensChart() {
   const canvas = document.getElementById('board-lens-canvas');
   if (!canvas) return;
-  const isRel = boardLens === 'relative';
+  const isRel = state.boardLens === 'relative';
 
   // Same pool the lens table uses: type filter + the board search.
-  const q = searchTerm.trim().toLowerCase();
+  const q = state.searchTerm.trim().toLowerCase();
   const pool = visibleProducts().filter(p => !q || p.name.toLowerCase().includes(q));
 
   // Per-product metric for the active lens (null = not computable, dropped).
-  const resByName = isRel ? new Map(peerResiduals(pool, ageFit).map(r => [r.name, r.residual])) : null;
+  const resByName = isRel ? new Map(peerResiduals(pool, state.ageFit).map(r => [r.name, r.residual])) : null;
   const metric = p => {
     if (isRel) return resByName.get(p.name) ?? null;
     const m = computeMomentum(p.name);
@@ -2363,7 +2169,7 @@ function renderBoardLensChart() {
 
   // Roll up to rows: sets (mean over members) or products.
   let rows;
-  if (boardChartMode === 'set') {
+  if (state.boardChartMode === 'set') {
     rows = boardSets(pool).map(s => {
       const vals = s.products.map(metric).filter(v => v != null);
       return vals.length ? { label: s.label, value: vals.reduce((a, b) => a + b, 0) / vals.length } : null;
@@ -2383,10 +2189,10 @@ function renderBoardLensChart() {
     capped = true;
   }
   rows.sort((a, b) => b.value - a.value);
-  const modeWord = boardChartMode === 'set' ? 'set' : 'product';
+  const modeWord = state.boardChartMode === 'set' ? 'set' : 'product';
   const metricWord = isRel ? 'Δ vs peers' : '30-day price change';
   if (cap) cap.textContent = rows.length
-    ? `${boardChartMode === 'set' ? 'mean ' : ''}${metricWord} per ${modeWord}${capped ? ` · ${BOARD_CHART_CAP} biggest moves` : ''}`
+    ? `${state.boardChartMode === 'set' ? 'mean ' : ''}${metricWord} per ${modeWord}${capped ? ` · ${BOARD_CHART_CAP} biggest moves` : ''}`
     : '';
 
   // Height from the bar count (a wrapper height, not a canvas one — Chart.js
@@ -2439,11 +2245,11 @@ function updateTable() {
     return;
   }
   const maxScore = Math.max(...data.map(p => p.score));
-  const searching = searchTerm.trim() !== '';
+  const searching = state.searchTerm.trim() !== '';
 
   renderBoardList(tbody, data, {
     colspan: 9,
-    expandedEras, expandedSets,
+    expandedEras: state.expandedEras, expandedSets: state.expandedSets,
     rerender: updateTable,
     searching,
     tail: eraSummaryTail,
@@ -2491,7 +2297,7 @@ function renderGroupTree(tbody, products, ctx) {
 // pre-sorted by the caller; `ctx` is the same object renderGroupTree() takes.
 const BOARD_TOP_N = 12;
 function renderBoardList(tbody, products, ctx) {
-  const capped = !ctx.searching && !boardShowAll && products.length > BOARD_TOP_N;
+  const capped = !ctx.searching && !state.boardShowAll && products.length > BOARD_TOP_N;
   if (capped) {
     products.slice(0, BOARD_TOP_N).forEach(p => tbody.appendChild(ctx.leaf(p)));
     tbody.appendChild(boardMoreRow(products.length, ctx, true));
@@ -2510,7 +2316,7 @@ function boardMoreRow(total, ctx, showingTopN) {
     ? `Showing the top ${BOARD_TOP_N} of ${total} — show all, grouped by era ▾`
     : `Show the top ${BOARD_TOP_N} only ▴`;
   tr.innerHTML = `<td colspan="${ctx.colspan}"><button type="button" class="board-more-btn">${label}</button></td>`;
-  tr.querySelector('button').addEventListener('click', () => { boardShowAll = !boardShowAll; ctx.rerender(); });
+  tr.querySelector('button').addEventListener('click', () => { state.boardShowAll = !state.boardShowAll; ctx.rerender(); });
   return tr;
 }
 
@@ -2634,7 +2440,7 @@ function fairPriceCell(p) {
 function updateFairFitNote() {
   const note = document.getElementById('fair-fit-note');
   if (!note) return;
-  const fit = ageFit ? fitConfidence(ageFit.r2) : null;
+  const fit = state.ageFit ? fitConfidence(state.ageFit.r2) : null;
   if (!fit) { note.hidden = true; return; }
   note.hidden = false;
   // The band in words. The statistic itself lives in the drill-down, where
@@ -2650,19 +2456,19 @@ function updateFairFitNote() {
 // Board ▲/▼ arrow and 💰 flag — math in metrics.js (trendDirection/buySignal);
 // these wrappers resolve the product's history from the app state.
 function getTrend(name) {
-  const h = historicalData[name];
+  const h = state.historicalData[name];
   return h ? trendDirection(h.price) : 0;
 }
 
 function isBuySignal(name) {
-  return buySignal(historicalData[name]);
+  return buySignal(state.historicalData[name]);
 }
 
 // The sell caution (price ran up, set value didn't follow) — mirror of the buy
 // flag. Suppressed on a product that also shows a buy signal (they're opposite
 // price moves, so both can't be true; the guard is belt-and-braces).
 function isSellSignal(name) {
-  return sellSignal(historicalData[name]) && !buySignal(historicalData[name]);
+  return sellSignal(state.historicalData[name]) && !buySignal(state.historicalData[name]);
 }
 
 // ============================================================
@@ -2679,124 +2485,11 @@ function isSellSignal(name) {
 // interpolates straight to the next sample. Set mode rolls a set (products sharing a release) up with meanSeries();
 // the type filter is applied via visibleProducts() so "ETB only" holds here too.
 
-// ── Time-series x-axis: position points by real elapsed time ──
-// The snapshot history mixes a monthly backfill (large day gaps between the
-// first samples) with the daily Cardmarket ingest, so a category x-axis — one
-// evenly-spaced slot per sample — squashed the early months together and
-// stretched the recent days apart. Every continuous time series instead plots
-// on a real time axis: each point carries its snapshot's timestamp as x, so the
-// horizontal spacing is proportional to the actual days between samples. A long
-// gap simply draws a straight (interpolated) line to the next sample. These
-// helpers are shared by the comparison views, the drill-down price/SV charts and
-// the Portfolio value chart so none can drift.
-function histTimes() { return histDates.map(d => Date.parse(d)); }
-// Zip a per-snapshot value array (aligned to histDates) into {x: timestamp, y}
-// points for a time axis. Nulls are kept as {x, y:null} so spanGaps can bridge
-// them (that bridge is the interpolation across a long gap).
-function timePoints(values) {
-  const ts = histTimes();
-  return values.map((v, i) => ({ x: ts[i], y: v == null ? null : v }));
-}
-// Format a millisecond timestamp as the compact YYYY-MM-DD shown on every date
-// axis/tooltip (UTC, so a snapshot's date never shifts a day by local timezone).
-function fmtDateTick(ms) {
-  const d = new Date(ms);
-  const p = n => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
-}
-// The shared time x-scale for continuous line charts: a linear axis over the
-// snapshot timestamps (`bounds:'data'` pins the first/last sample to the edges,
-// as the category axis did), its ticks labelled as dates. `ticksStyle` carries
-// the per-chart colour/font; the date callback + rotation are merged on top.
-function timeXScale(ticksStyle, rangeKey) {
-  const b = rangeBounds(rangeKey ? chartRange[rangeKey] : 0);
-  return {
-    type: 'linear', bounds: 'data', min: b.min, max: b.max,
-    grid: { color: 'rgba(255,255,255,0.05)' },
-    ticks: Object.assign({}, ticksStyle, {
-      callback: v => fmtDateTick(v), maxRotation: 45, minRotation: 45, autoSkipPadding: 16,
-    }),
-  };
-}
-// Tooltip title for a time-axis chart: the hovered point's date (the linear axis
-// would otherwise title the tooltip with the raw timestamp number).
-function timeTooltipTitle(items) {
-  return items && items.length ? fmtDateTick(items[0].parsed.x) : '';
-}
-
-// ── Time-range pills (7D · 30D · 6M · 1Y · All) ──
-// Every time-series chart carries a `.range-pills[data-range=<key>]` group; the
-// chosen window lives in chartRange[key] (days, 0 = all) and is applied as the x
-// axis' min/max — the data itself is untouched. Chart.js sizes the y axis from
-// only the points inside the x bounds, so a short window rescales to what's in
-// view. The window is anchored on the latest snapshot and never reaches back
-// past the first one, so a range longer than the history just shows it all.
-// Keys: hist / svb (§03/§04), portfolio, drill (both drill-down charts), zoom
-// (the enlarged clone). Session-only state; each re-render reads it.
-const TIME_RANGES = [['7D', 7], ['30D', 30], ['6M', 182], ['1Y', 365], ['All', 0]];
-const chartRange = { hist: 0, svb: 0, portfolio: 0, drill: 0, zoom: 0 };
-const DAY_MS = 86400000;
-function rangeBounds(days) {
-  if (!days) return { min: undefined, max: undefined };
-  const ts = histTimes().filter(Number.isFinite);
-  if (!ts.length) return { min: undefined, max: undefined };
-  const max = Math.max(...ts), first = Math.min(...ts);
-  return { min: Math.max(first, max - days * DAY_MS), max };
-}
-// The live chart(s) each key drives. Resolved lazily — the compare views and the
-// drill-down/portfolio charts are created later.
-const RANGE_TARGETS = {
-  hist:      () => [cmpHist.getChart()],
-  svb:       () => [cmpSvb.getChart()],
-  portfolio: () => [portfolioValueChart],
-  drill:     () => [drillPriceChart, drillSvbChart],
-};
-function buildRangePills() {
-  document.querySelectorAll('.range-pills[data-range]').forEach(group => {
-    const key = group.dataset.range;
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Time range');
-    group.innerHTML = TIME_RANGES.map(([label, days]) =>
-      `<button class="pill" type="button" data-days="${days}">${label}</button>`).join('');
-    syncRangePills(key);
-  });
-}
-function syncRangePills(key) {
-  document.querySelectorAll(`.range-pills[data-range="${key}"] .pill`).forEach(btn => {
-    const on = Number(btn.dataset.days) === chartRange[key];
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-}
-function setChartRange(key, days) {
-  chartRange[key] = days;
-  syncRangePills(key);
-  if (key === 'zoom') { rebuildZoomChart(); return; }
-  const b = rangeBounds(days);
-  (RANGE_TARGETS[key] ? RANGE_TARGETS[key]() : []).forEach(c => {
-    if (!c) return;
-    c.options.scales.x.min = b.min;
-    c.options.scales.x.max = b.max;
-    c.update();
-  });
-}
-document.addEventListener('click', e => {
-  const btn = e.target.closest('.range-pills .pill');
-  if (!btn) return;
-  setChartRange(btn.closest('.range-pills').dataset.range, Number(btn.dataset.days));
-});
-
-// Capped series palette — the legibility cap the design-review skill calls for.
-// Six distinct hues: the three chart accent tokens plus three identity-only
-// colours (a comparison line's colour is an identity, not a good/bad value cue,
-// so it doesn't carry the gold/green/red meaning fixed elsewhere). Selection is
-// capped at the palette length so the chart never grows illegible.
-// Six distinguishable series. The first three are the tokens themselves; the
-// last three exist because the token set has no fourth, fifth or sixth hue —
-// they are declared here, once, rather than re-typed per chart.
-const COMPARE_EXTRA = ['#b39ddb', '#e8975a', '#e5789f'];
-const COMPARE_PALETTE = [COLOR.blue, COLOR.gold, COLOR.green, ...COMPARE_EXTRA];
-const COMPARE_CAP = COMPARE_PALETTE.length;
+registerRangeTarget('hist',      { charts: () => [cmpHist.getChart()] });
+registerRangeTarget('svb',       { charts: () => [cmpSvb.getChart()] });
+registerRangeTarget('portfolio', { charts: () => [portfolioValueChart] });
+registerRangeTarget('drill',     { charts: () => [drillPriceChart, drillSvbChart] });
+registerRangeTarget('zoom',      { rebuild: () => rebuildZoomChart() });
 
 // ── Cross-filter selection controller ──
 // Every mutation of the shared product selection goes through here, then
@@ -2804,22 +2497,22 @@ const COMPARE_CAP = COMPARE_PALETTE.length;
 // checkboxes, both comparison charts (Product mode) and the scatter highlight.
 function toggleSelection(name, on) {
   if (on) {
-    if (selectedProducts.has(name)) return;
-    if (selectedProducts.size >= COMPARE_CAP) {   // keep the selection == what's chartable
+    if (state.selectedProducts.has(name)) return;
+    if (state.selectedProducts.size >= COMPARE_CAP) {   // keep the selection == what's chartable
       syncSelectionCheckboxes();                  // revert the box the user just ticked
       flashSelectionNote(`Up to ${COMPARE_CAP} products at once — remove one first.`);
       return;
     }
-    selectedProducts.add(name);
+    state.selectedProducts.add(name);
   } else {
-    selectedProducts.delete(name);
+    state.selectedProducts.delete(name);
   }
   refreshSelectionViews();
 }
 
 function clearSelection() {
-  if (!selectedProducts.size) return;
-  selectedProducts.clear();
+  if (!state.selectedProducts.size) return;
+  state.selectedProducts.clear();
   refreshSelectionViews();
 }
 
@@ -2833,14 +2526,14 @@ function clearSelection() {
 // Drop selected names no longer in the data (after a reload), so the count/clear
 // bar and the charts stay honest.
 function pruneSelection() {
-  const names = new Set(products.map(p => p.name));
-  [...selectedProducts].forEach(n => { if (!names.has(n)) selectedProducts.delete(n); });
+  const names = new Set(state.products.map(p => p.name));
+  [...state.selectedProducts].forEach(n => { if (!names.has(n)) state.selectedProducts.delete(n); });
 }
 
 // Reflect the selection onto every rendered row checkbox (a product added via a
 // chart picker must tick its board box too; a board re-render reads the set).
 function syncSelectionCheckboxes() {
-  document.querySelectorAll('.sel-check').forEach(cb => { cb.checked = selectedProducts.has(cb.dataset.name); });
+  document.querySelectorAll('.sel-check').forEach(cb => { cb.checked = state.selectedProducts.has(cb.dataset.name); });
 }
 
 function refreshSelectionViews() {
@@ -2864,7 +2557,7 @@ function flashSelectionNote(msg) {
 function renderSelectionBar() {
   const bar = document.getElementById('chart-selection');
   if (!bar) return;
-  const n = selectedProducts.size;
+  const n = state.selectedProducts.size;
   bar.hidden = n === 0;
   const count = document.getElementById('selection-count');
   if (count) count.textContent = n === 1 ? '1 product selected' : `${n} products selected`;
@@ -2874,7 +2567,7 @@ function renderSelectionBar() {
 // names are already inlined unescaped across the board rows (admin-controlled
 // data), so this matches; escHtml isn't usable here (it's in the TDZ during INIT).
 function selCheckbox(name) {
-  return `<input type="checkbox" class="sel-check" data-name="${name}"${selectedProducts.has(name) ? ' checked' : ''} aria-label="Select ${name} to compare in the charts">`;
+  return `<input type="checkbox" class="sel-check" data-name="${name}"${state.selectedProducts.has(name) ? ' checked' : ''} aria-label="Select ${name} to compare in the charts">`;
 }
 
 function createCompareView(cfg) {
@@ -2897,7 +2590,7 @@ function createCompareView(cfg) {
       return groupSets(visibleProducts()).map(s => ({ key: s.release, label: s.label, members: s.members }));
     }
     return visibleProducts()
-      .filter(p => historicalData[p.name])
+      .filter(p => state.historicalData[p.name])
       .map(p => ({ key: p.name, label: shortName(p.name) }));
   }
   function optByKey(key) { return options().find(o => o.key === key); }
@@ -3015,7 +2708,7 @@ function createCompareView(cfg) {
   // both charts edit one set), scoped to charted products and capped.
   function pullSharedSel() {
     const valid = new Set(options().map(o => o.key));   // products with history in the current scope
-    sel = [...selectedProducts].filter(k => valid.has(k)).slice(0, COMPARE_CAP);
+    sel = [...state.selectedProducts].filter(k => valid.has(k)).slice(0, COMPARE_CAP);
   }
   // Re-pull the shared selection and re-render — a no-op unless in Product mode.
   // Called by refreshSelectionViews() whenever the selection changes anywhere.
@@ -3076,10 +2769,10 @@ function createCompareView(cfg) {
 const cmpHist = createCompareView({
   canvasId: 'trend-chart', rangeKey: 'hist', modeId: 'hist-mode', addId: 'hist-add', chipsId: 'hist-chips',
   defaultKey: 'Surging Sparks Booster Box',
-  productLine: name => { const h = historicalData[name]; const r = fxRate(); return h ? h.price.map(v => v != null ? v * r : null) : []; },
+  productLine: name => { const h = state.historicalData[name]; const r = fxRate(); return h ? h.price.map(v => v != null ? v * r : null) : []; },
   setMemberLine: name => {
-    const h = historicalData[name];
-    const p = products.find(x => x.name === name);
+    const h = state.historicalData[name];
+    const p = state.products.find(x => x.name === name);
     const b = p ? boostersFromType(p.type) : null;
     if (!h || !b) return [];
     const r = fxRate();
@@ -3100,7 +2793,7 @@ const cmpHist = createCompareView({
     }
   }),
   singleExtra: name => {
-    const h = historicalData[name];
+    const h = state.historicalData[name];
     if (!h) return null;
     const r = fxRate();
     return {
@@ -3131,29 +2824,29 @@ function renderScatterChart() {
   // Global type filter, by category: one series per category (all four when ALL).
   // Empty categories are dropped so a category with no products (e.g. PACK when
   // none are tracked) doesn't add a lonely empty legend entry.
-  const cats = activeType === 'ALL' ? TYPE_CATEGORIES : [activeType];
+  const cats = state.activeType === 'ALL' ? TYPE_CATEGORIES : [state.activeType];
   // Cross-highlight: when products are selected, the picked points stay lit (full
   // colour, larger, ringed) and the rest dim — a highlight, not a filter, so the
   // age-fit line keeps its whole-catalogue context (the PowerBI default).
-  const anySel = selectedProducts.size > 0;
+  const anySel = state.selectedProducts.size > 0;
   const datasets = cats.map(cat => {
     const pts = pool.filter(p => typeCategory(p.type) === cat);
     const hue = CATEGORY_COLOR[cat] || COLOR.muted;
-    const lit = p => !anySel || selectedProducts.has(p.name);
+    const lit = p => !anySel || state.selectedProducts.has(p.name);
     return {
       label: cat,
       data: pts.map(p => ({ x: p.age, y: p.svPerBooster, name: p.name })),
       backgroundColor: pts.map(p => hue + (lit(p) ? 'ee' : '22')),
-      pointRadius: pts.map(p => anySel && selectedProducts.has(p.name) ? 8 : anySel ? 4 : 6),
-      pointBorderColor: pts.map(p => anySel && selectedProducts.has(p.name) ? COLOR.axis : 'transparent'),
-      pointBorderWidth: pts.map(p => anySel && selectedProducts.has(p.name) ? 1.5 : 0),
+      pointRadius: pts.map(p => anySel && state.selectedProducts.has(p.name) ? 8 : anySel ? 4 : 6),
+      pointBorderColor: pts.map(p => anySel && state.selectedProducts.has(p.name) ? COLOR.axis : 'transparent'),
+      pointBorderWidth: pts.map(p => anySel && state.selectedProducts.has(p.name) ? 1.5 : 0),
       pointHoverRadius: 8
     };
   }).filter(d => d.data.length);
 
   // Overlay the fitted "expected value for age" line (the whole-catalogue age
   // trend — kept global so it's a stable reference even when a type is filtered).
-  const scatterFit = ageFit;
+  const scatterFit = state.ageFit;
   if (scatterFit && pool.length) {
     const xs = pool.map(p => p.age);
     const xmin = Math.min(...xs), xmax = Math.max(...xs);
@@ -3218,7 +2911,7 @@ function renderScatterChart() {
 // Derive the exact divisor per product from the products array itself:
 // divisor = setVal / svPerBooster — guarantees chart values match the table exactly
 let svbDivisor = {};
-products.forEach(p => {
+state.products.forEach(p => {
   if (p.setVal && p.svPerBooster) svbDivisor[p.name] = p.setVal / p.svPerBooster;
 });
 
@@ -3231,7 +2924,7 @@ function shortName(name) {
 // price-per-booster (svbDivisor), so the series moves with set value and matches
 // the board's svPerBooster exactly. Shared by product lines and set roll-ups.
 function svbSeries(name) {
-  const h = historicalData[name];
+  const h = state.historicalData[name];
   const divisor = svbDivisor[name];
   if (!h || !divisor) return [];
   return h.setVal.map(sv => sv != null ? parseFloat((sv / divisor).toFixed(2)) : null);
@@ -3282,7 +2975,7 @@ document.querySelectorAll('#type-filters .pill').forEach(pill => {
     });
     pill.classList.add('active');
     pill.setAttribute('aria-pressed', 'true');
-    activeType = pill.dataset.type;
+    state.activeType = pill.dataset.type;
     applyTypeFilter();
   });
 });
@@ -3292,7 +2985,7 @@ document.querySelectorAll('#type-filters .pill').forEach(pill => {
 // effective lens (Deal falls back to Safe on a weak fit).
 document.querySelectorAll('#start-lens .pill').forEach(pill => {
   pill.addEventListener('click', () => {
-    startLens = pill.dataset.lens;
+    state.startLens = pill.dataset.lens;
     renderOverview();
   });
 });
@@ -3302,7 +2995,7 @@ document.querySelectorAll('#start-lens .pill').forEach(pill => {
 // in place across lenses.
 document.querySelectorAll('#board-lens .pill').forEach(pill => {
   pill.addEventListener('click', () => {
-    boardLens = pill.dataset.lens;
+    state.boardLens = pill.dataset.lens;
     applyBoardLens();
   });
 });
@@ -3310,9 +3003,9 @@ document.querySelectorAll('#board-lens .pill').forEach(pill => {
 // The comparison chart's Sets ⇄ Products toggle (Relative / Momentum lenses).
 document.querySelectorAll('#board-chart-mode .pill').forEach(pill => {
   pill.addEventListener('click', () => {
-    boardChartMode = pill.dataset.mode;
+    state.boardChartMode = pill.dataset.mode;
     document.querySelectorAll('#board-chart-mode .pill').forEach(p => {
-      const on = p.dataset.mode === boardChartMode;
+      const on = p.dataset.mode === state.boardChartMode;
       p.classList.toggle('active', on);
       p.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
@@ -3342,18 +3035,18 @@ function renderCurrencySensitive() {
   cmpHist.refresh();
   renderPortfolio();
   renderAlerts();
-  if (drillProduct) renderDrill();
+  if (state.drillProduct) renderDrill();
 }
 
 document.getElementById('sort-select').addEventListener('change', e => {
-  sortKey = e.target.value;
+  state.sortKey = e.target.value;
   updateTable();
 });
 
 // Era scope filter — a second global scoping axis beside the Type pills. Like
 // applyTypeFilter, it re-renders every view that reads visibleProducts().
 document.getElementById('era-filter').addEventListener('change', e => {
-  activeEra = e.target.value;
+  state.activeEra = e.target.value;
   applyTypeFilter();
 });
 
@@ -3387,22 +3080,22 @@ function debounce(fn, delay) {
 // control in step with what's typed.
 const debouncedRenderBoard = debounce(renderBoard, 160);
 document.getElementById('board-search').addEventListener('input', e => {
-  searchTerm = e.target.value;
+  state.searchTerm = e.target.value;
   updateFilterChrome();       // cheap, immediate: reset-control visibility
   debouncedRenderBoard();     // expensive tree rebuild — debounced
 });
 
 document.getElementById('verdict-filter').addEventListener('change', e => {
-  verdictFilter = e.target.value;
+  state.verdictFilter = e.target.value;
   updateFilterChrome();
   updateTable();
 });
 
 // ── Advanced facets ──────────────────────────────────────────
-document.getElementById('more-filters-btn').addEventListener('click', () => setMoreFilters(!showMoreFilters));
+document.getElementById('more-filters-btn').addEventListener('click', () => setMoreFilters(!state.showMoreFilters));
 
 document.getElementById('set-filter').addEventListener('change', e => {
-  activeSet = e.target.value;
+  state.activeSet = e.target.value;
   applyTypeFilter();
 });
 
@@ -3410,8 +3103,8 @@ document.getElementById('set-filter').addEventListener('change', e => {
 // re-scopes every view (like the other facets) via applyTypeFilter.
 ['price-min', 'price-max', 'age-min', 'age-max'].forEach(id => {
   document.getElementById(id).addEventListener('input', () => {
-    priceMin = readRange('price-min'); priceMax = readRange('price-max');
-    ageMin   = readRange('age-min');   ageMax   = readRange('age-max');
+    state.priceMin = readRange('price-min'); state.priceMax = readRange('price-max');
+    state.ageMin   = readRange('age-min');   state.ageMax   = readRange('age-max');
     applyTypeFilter();
   });
 });
@@ -3443,14 +3136,12 @@ document.getElementById('delete-view').addEventListener('click', () => {
 });
 
 document.getElementById('age-threshold-slider').addEventListener('input', e => {
-  ageThreshold = parseFloat(e.target.value);
-  document.getElementById('age-threshold-display').textContent = ageThreshold.toFixed(1);
-  recomputeScores(products, ageThreshold);
+  state.ageThreshold = parseFloat(e.target.value);
+  document.getElementById('age-threshold-display').textContent = state.ageThreshold.toFixed(1);
+  recomputeScores(state.products, state.ageThreshold);
   updateKPIs();
   renderBoard();
 });
-
-
 
 // ============================================================
 // XLSX LOADER
@@ -3468,7 +3159,6 @@ function isValidDate(str) {
   const d = new Date(str);
   return !isNaN(d.getTime());
 }
-
 
 // Booster count derived from Type — no user input needed (BOX 36, ETB 9, BUNDLE 6)
 // boostersFromType() and deriveProducts() now live in metrics.js (imported
@@ -3666,32 +3356,32 @@ function parseXlsx(arrayBuffer) {
 
 function applyNewData({ newProducts, newHistoricalData, newHistDates, newLinks }) {
   // Replace global data arrays
-  products.length = 0;
-  newProducts.forEach(p => products.push(p));
+  state.products.length = 0;
+  newProducts.forEach(p => state.products.push(p));
 
-  Object.keys(historicalData).forEach(k => delete historicalData[k]);
-  Object.entries(newHistoricalData).forEach(([k,v]) => historicalData[k] = v);
+  Object.keys(state.historicalData).forEach(k => delete state.historicalData[k]);
+  Object.entries(newHistoricalData).forEach(([k,v]) => state.historicalData[k] = v);
 
-  histDates.length = 0;
-  newHistDates.forEach(d => histDates.push(d));
+  state.histDates.length = 0;
+  newHistDates.forEach(d => state.histDates.push(d));
 
   // Rebuild svbDivisor
   Object.keys(svbDivisor).forEach(k => delete svbDivisor[k]);
-  products.forEach(p => {
+  state.products.forEach(p => {
     if (p.setVal && p.svPerBooster) svbDivisor[p.name] = p.setVal / p.svPerBooster;
   });
 
   // Load URLs from file, then preserve any in-session edits not in the file
   if (newLinks) {
-    Object.keys(productUrls).forEach(k => delete productUrls[k]);
-    Object.entries(newLinks).forEach(([k, v]) => productUrls[k] = v);
+    Object.keys(state.productUrls).forEach(k => delete state.productUrls[k]);
+    Object.entries(newLinks).forEach(([k, v]) => state.productUrls[k] = v);
   } else {
-    Object.keys(productUrls).forEach(k => { if (!newProducts.find(p => p.name === k)) delete productUrls[k]; });
+    Object.keys(state.productUrls).forEach(k => { if (!newProducts.find(p => p.name === k)) delete state.productUrls[k]; });
   }
-  scenarioProduct = products[0]?.name || '';
+  state.scenarioProduct = state.products[0]?.name || '';
 
   // Re-render everything
-  recomputeScores(products, ageThreshold); // apply the current age threshold to freshly loaded data
+  recomputeScores(state.products, state.ageThreshold); // apply the current age threshold to freshly loaded data
   recomputeFit();                          // age-fit line + per-product fair price (threshold-independent)
   populateEraFilter();                     // refresh the Era scope dropdown (keeps a still-valid selection)
   pruneSelection();                        // drop selected products no longer in the data
@@ -3716,29 +3406,21 @@ function applyNewData({ newProducts, newHistoricalData, newHistDates, newLinks }
 // ============================================================
 // WHERE THE NUMBERS CAME FROM
 // ============================================================
-// The page boots with a small hardcoded sample dataset so nothing is ever
-// blank. That is convenient and, until now, dangerous: once it is on screen,
-// sample data is indistinguishable from tracked data — the board, the
-// portfolio's P&L and every chart would be fiction, silently. So the source is
-// state, and while it is 'sample' the page says so in a banner that does not
-// scroll away.
-let dataSource = 'sample';     // 'sample' | 'workbook' | 'cloud'
-let dataSourceWhy = 'Loading the tracked workbook…';
 
 function setDataSource(source, why) {
-  dataSource = source;
-  if (why != null) dataSourceWhy = why;
+  state.dataSource = source;
+  if (why != null) state.dataSourceWhy = why;
   renderDataSourceBanner();
 }
 
 function renderDataSourceBanner() {
   const el = document.getElementById('data-source-banner');
   if (!el) return;
-  if (dataSource !== 'sample') { el.hidden = true; el.innerHTML = ''; return; }
+  if (state.dataSource !== 'sample') { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
   el.innerHTML = `<svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>`
     + `<span><strong>Sample data.</strong> These are example numbers, not tracked prices —`
-    + ` nothing here reflects the real market. <span class="why">${dataSourceWhy}</span></span>`;
+    + ` nothing here reflects the real market. <span class="why">${state.dataSourceWhy}</span></span>`;
 }
 
 // Inline save/load status line. Each tab owns its own element (a pill on one
@@ -3763,109 +3445,10 @@ function setStatus(elId, msg, isError) {
 // `holdings` (product name → { quantity, costBasis }) is the user's private
 // portfolio, loaded from Supabase. Unrealised P&L per holding is
 // (latest tracked price − cost basis) × quantity — derived here, never stored.
-const pnlColor = v => v > 0 ? 'var(--accent4)' : v < 0 ? 'var(--accent2)' : 'var(--muted)';
-const withSign = (s, v) => (v > 0 ? '+' : v < 0 ? '−' : '') + s;
-const round2 = v => Math.round(v * 100) / 100;
-
-// ── Global display currency (display-only; € stays the canonical unit) ──
-// The user's chosen currency, the EUR→currency rates (fetched once from a free
-// key-less FX API), and the currency-aware money formatters used everywhere a
-// price is shown. € is the only *stored* unit — the shared catalogue, set values
-// and every SV/Booster · Wtd-Score derivation stay in €; those ranking metrics
-// are ratios of two € amounts, so a single positive FX rate cancels out of them
-// and only the absolute-money figures (price, fair price, €/booster, set value,
-// P&L, targets) are converted, at *render* time. Every field the user types into
-// (Data Entry, cost basis, fixed alert target) also stays €. A single current
-// rate is used across the whole page (board, charts, drill-down, portfolio); if
-// the FX fetch fails we fall back to €-only, so the page is never blocked on the
-// network.
-const CURRENCY_META = {
-  EUR: { symbol: '€',  suffix: '' },
-  USD: { symbol: '$',  suffix: '' },
-  GBP: { symbol: '£',  suffix: '' },
-  SEK: { symbol: '',   suffix: ' kr' },
-};
-let displayCurrency = 'EUR';
-let fxRates = { EUR: 1 };   // EUR → currency multipliers; EUR always present
-
-// The live EUR→active-currency multiplier (1 when €, or the FX fetch failed).
-function fxRate() { return fxRates[displayCurrency] != null ? fxRates[displayCurrency] : 1; }
-function curMeta() { return CURRENCY_META[displayCurrency] || CURRENCY_META.EUR; }
-
-// Format an already-converted number with the active currency's symbol/suffix.
-// Use this in chart axis ticks and tooltips, where Chart.js hands back values
-// that are already in display-currency space (the plotted data was converted).
-function symFmt(n, dec = 0) {
-  if (n == null || isNaN(n)) return '—';
-  const meta = curMeta();
-  return `${meta.symbol}${fmt(n, dec)}${meta.suffix}`;
-}
-
-// Format a canonical € amount in the active display currency (converts + labels).
-// This is the everywhere formatter for money read out of the € data model.
-function money(vEur, dec = 0) {
-  if (vEur == null || isNaN(vEur)) return '—';
-  return symFmt(vEur * fxRate(), dec);
-}
-
-// Where the rates come from (Frankfurter — ECB data, free, no API key), tried
-// in order until one answers with a usable `rates` object.
-//
-// Two hosts on purpose. Frankfurter's current documented host is
-// api.frankfurter.dev, whose v1 endpoint names its parameters `base`/`symbols`.
-// api.frankfurter.app is the older host, and there the same call spells them
-// `from`/`to` — on the *new* API `from`/`to` mean a date range instead, so the
-// URLs are not interchangeable and each host needs its own. Keeping the legacy
-// host as a fallback costs one extra request only when the first one fails.
-// Both shapes reply `{ ..., rates: { USD: 1.09, … } }`, so parsing is shared.
-const FX_ENDPOINTS = [
-  (cs) => `https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${cs}`,
-  (cs) => `https://api.frankfurter.app/latest?from=EUR&to=${cs}`,
-];
-
-// Why the last attempt failed, for the UI hint and the error beacon; null when
-// rates loaded (or before the fetch has run).
-let fxError = null;
-
-// Fetch EUR→{USD,GBP,SEK} once. Best-effort: on failure fxRates stays €-only
-// and the picker offers just €. That degradation is fine; doing it *silently*
-// was not — a €-only picker looked like a missing feature rather than a failed
-// network call, with nothing in the console and nothing in the UI to say so.
-async function fetchFxRates() {
-  const wanted = Object.keys(CURRENCY_META).filter(c => c !== 'EUR');
-  const failures = [];
-
-  for (const buildUrl of FX_ENDPOINTS) {
-    const url = buildUrl(wanted.join(','));
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      if (!data || !data.rates || !Object.keys(data.rates).length) throw new Error('no rates in response');
-      fxRates = { EUR: 1, ...data.rates };
-      fxError = null;
-      return;
-    } catch (err) {
-      failures.push(`${new URL(url).host}: ${err.message || err}`);
-    }
-  }
-
-  // Every endpoint failed — keep the app working in € and make it explain why.
-  fxRates = { EUR: 1 };
-  fxError = failures.join(' · ');
-  console.warn('FX rates unavailable, showing € only —', fxError);
-  reportClientError({ message: 'FX rates unavailable: ' + fxError });
-}
-
-// Which holding the editor is currently editing (null = add / buy-more mode).
-let portfolioEditName = null;
-// Which holding the editor is currently recording a SALE for (null = not selling).
-// Reuses the same editor DOM: the cost field is relabelled to the sale price.
-let portfolioSellName = null;
 
 function portfolioRows() {
-  return Object.entries(holdings).map(([name, h]) => {
-    const p    = products.find(pp => pp.name === name);
+  return Object.entries(state.holdings).map(([name, h]) => {
+    const p    = state.products.find(pp => pp.name === name);
     const now  = p && p.price != null ? p.price : null;   // latest whole-unit price
     const qty  = Number(h.quantity)  || 0;
     const cost = Number(h.costBasis) || 0;
@@ -3919,23 +3502,23 @@ function fillFacetSelect(sel, items, current) {
 function refreshFacetCounts() {
   // Era — independent of the Type pill; counted with era skipped.
   const eras = groupEras(analysisProducts());
-  if (activeEra !== 'ALL' && !eras.some(e => e.key === activeEra)) activeEra = 'ALL';
+  if (state.activeEra !== 'ALL' && !eras.some(e => e.key === state.activeEra)) state.activeEra = 'ALL';
   const eraPool = scopedExcept('era');
   fillFacetSelect(document.getElementById('era-filter'),
     [{ value: 'ALL', label: 'All eras', count: eraPool.length },
      ...eras.map(e => ({ value: e.key, label: e.label,
        count: eraPool.filter(p => (eraForRelease(p.release) || {}).key === e.key).length }))],
-    activeEra);
+    state.activeEra);
 
   // Set — newest release first, like the board tree.
   const sets = boardSets(analysisProducts());
-  if (activeSet !== 'ALL' && !sets.some(s => s.key === activeSet)) activeSet = 'ALL';
+  if (state.activeSet !== 'ALL' && !sets.some(s => s.key === state.activeSet)) state.activeSet = 'ALL';
   const setPool = scopedExcept('set');
   fillFacetSelect(document.getElementById('set-filter'),
     [{ value: 'ALL', label: 'All sets', count: setPool.length },
      ...sets.map(s => ({ value: s.key, label: s.label,
        count: setPool.filter(p => setLogoKey(p.name) === s.key).length }))],
-    activeSet);
+    state.activeSet);
 
   // Type pills — counted with type skipped.
   const typePool = scopedExcept('type');
@@ -3959,7 +3542,7 @@ function refreshFacetCounts() {
       if (!o) { o = document.createElement('option'); vsel.appendChild(o); }
       o.value = value; o.textContent = `${label} (${n})`;
     });
-    vsel.value = verdictFilter;
+    vsel.value = state.verdictFilter;
   }
 
   updateFilterChrome();
@@ -3969,13 +3552,13 @@ function refreshFacetCounts() {
 // visibility. "Advanced" = the facets behind the disclosure (set + the two ranges);
 // type/era/search/verdict sit on the primary row.
 function updateFilterChrome() {
-  const advActive = (activeSet !== 'ALL' ? 1 : 0) +
-    (priceMin != null || priceMax != null ? 1 : 0) +
-    (ageMin != null || ageMax != null ? 1 : 0);
+  const advActive = (state.activeSet !== 'ALL' ? 1 : 0) +
+    (state.priceMin != null || state.priceMax != null ? 1 : 0) +
+    (state.ageMin != null || state.ageMax != null ? 1 : 0);
   const badge = document.getElementById('more-filters-badge');
   if (badge) badge.textContent = advActive ? String(advActive) : '';
-  const anyActive = advActive > 0 || activeType !== 'ALL' || activeEra !== 'ALL' ||
-    verdictFilter !== 'all' || searchTerm.trim() !== '';
+  const anyActive = advActive > 0 || state.activeType !== 'ALL' || state.activeEra !== 'ALL' ||
+    state.verdictFilter !== 'all' || state.searchTerm.trim() !== '';
   const reset = document.getElementById('reset-filters');
   if (reset) reset.hidden = !anyActive;
 }
@@ -3987,7 +3570,7 @@ function populateEraFilter() { refreshFacetCounts(); }
 
 // ── The advanced-facet disclosure ────────────────────────────
 function setMoreFilters(open) {
-  showMoreFilters = open;
+  state.showMoreFilters = open;
   const row = document.getElementById('advanced-filters');
   const btn = document.getElementById('more-filters-btn');
   if (row) row.hidden = !open;
@@ -4008,27 +3591,27 @@ function readRange(id) {
 // they must be set here.
 function reflectFilterControls() {
   document.querySelectorAll('#type-filters .pill').forEach(p => {
-    const on = p.dataset.type === activeType;
+    const on = p.dataset.type === state.activeType;
     p.classList.toggle('active', on);
     p.setAttribute('aria-pressed', on ? 'true' : 'false');
   });
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-  setVal('era-filter', activeEra);
-  setVal('set-filter', activeSet);
-  setVal('verdict-filter', verdictFilter);
-  setVal('sort-select', sortKey);
-  setVal('board-search', searchTerm);
-  setVal('price-min', priceMin == null ? '' : priceMin);
-  setVal('price-max', priceMax == null ? '' : priceMax);
-  setVal('age-min',   ageMin   == null ? '' : ageMin);
-  setVal('age-max',   ageMax   == null ? '' : ageMax);
+  setVal('era-filter', state.activeEra);
+  setVal('set-filter', state.activeSet);
+  setVal('verdict-filter', state.verdictFilter);
+  setVal('sort-select', state.sortKey);
+  setVal('board-search', state.searchTerm);
+  setVal('price-min', state.priceMin == null ? '' : state.priceMin);
+  setVal('price-max', state.priceMax == null ? '' : state.priceMax);
+  setVal('age-min',   state.ageMin   == null ? '' : state.ageMin);
+  setVal('age-max',   state.ageMax   == null ? '' : state.ageMax);
 }
 
 function resetFilters() {
-  activeType = 'ALL'; activeEra = 'ALL'; activeSet = 'ALL'; verdictFilter = 'all';
-  priceMin = priceMax = ageMin = ageMax = null;
-  searchTerm = '';
-  boardShowAll = false;
+  state.activeType = 'ALL'; state.activeEra = 'ALL'; state.activeSet = 'ALL'; state.verdictFilter = 'all';
+  state.priceMin = state.priceMax = state.ageMin = state.ageMax = null;
+  state.searchTerm = '';
+  state.boardShowAll = false;
   // sortKey and the active lens are not filters — leave them as chosen.
   reflectFilterControls();
   applyTypeFilter();
@@ -4044,8 +3627,8 @@ function persistSavedViews(views) {
   try { localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(views)); } catch (_) {}
 }
 function captureView(name) {
-  return { name, type: activeType, era: activeEra, set: activeSet, verdict: verdictFilter,
-           priceMin, priceMax, ageMin, ageMax, sort: sortKey, search: searchTerm, lens: boardLens };
+  return { name, type: state.activeType, era: state.activeEra, set: state.activeSet, verdict: state.verdictFilter,
+           priceMin: state.priceMin, priceMax: state.priceMax, ageMin: state.ageMin, ageMax: state.ageMax, sort: state.sortKey, search: state.searchTerm, lens: state.boardLens };
 }
 function renderSavedViews() {
   const sel = document.getElementById('saved-views');
@@ -4063,19 +3646,19 @@ function renderSavedViews() {
 }
 function applyView(v) {
   if (!v) return;
-  activeType    = v.type ?? 'ALL';
-  activeEra     = v.era ?? 'ALL';
-  activeSet     = v.set ?? 'ALL';
-  verdictFilter = v.verdict ?? 'all';
-  priceMin = v.priceMin ?? null; priceMax = v.priceMax ?? null;
-  ageMin   = v.ageMin ?? null;   ageMax   = v.ageMax ?? null;
-  sortKey  = v.sort ?? 'score';
-  searchTerm = v.search ?? '';
-  boardShowAll = false;
-  if (v.lens) boardLens = v.lens;
+  state.activeType    = v.type ?? 'ALL';
+  state.activeEra     = v.era ?? 'ALL';
+  state.activeSet     = v.set ?? 'ALL';
+  state.verdictFilter = v.verdict ?? 'all';
+  state.priceMin = v.priceMin ?? null; state.priceMax = v.priceMax ?? null;
+  state.ageMin   = v.ageMin ?? null;   state.ageMax   = v.ageMax ?? null;
+  state.sortKey  = v.sort ?? 'score';
+  state.searchTerm = v.search ?? '';
+  state.boardShowAll = false;
+  if (v.lens) state.boardLens = v.lens;
   reflectFilterControls();
   // A view carrying an advanced facet opens the disclosure so it isn't hidden.
-  if (activeSet !== 'ALL' || priceMin != null || priceMax != null || ageMin != null || ageMax != null)
+  if (state.activeSet !== 'ALL' || state.priceMin != null || state.priceMax != null || state.ageMin != null || state.ageMax != null)
     setMoreFilters(true);
   applyBoardLens();    // the lens may have changed
   applyTypeFilter();   // re-scope, refresh counts, re-render every view
@@ -4084,11 +3667,11 @@ function applyView(v) {
 function populateCurrencySelect() {
   const sel = document.getElementById('display-currency');
   if (!sel) return;
-  if (!CURRENCY_META[displayCurrency]) displayCurrency = 'EUR';
+  if (!CURRENCY_META[state.displayCurrency]) state.displayCurrency = 'EUR';
   // € plus any currency we have a rate for — and always the active one, so a
   // saved currency stays selected even if the FX fetch hasn't resolved yet.
   const avail = Object.keys(CURRENCY_META).filter(c =>
-    c === 'EUR' || c === displayCurrency || fxRates[c] != null);
+    c === 'EUR' || c === state.displayCurrency || state.fxRates[c] != null);
   sel.innerHTML = '';
   avail.forEach(c => {
     const meta = CURRENCY_META[c];
@@ -4099,15 +3682,15 @@ function populateCurrencySelect() {
     opt.textContent = (meta.symbol || meta.suffix.trim());
     sel.appendChild(opt);
   });
-  sel.value = displayCurrency;
+  sel.value = state.displayCurrency;
 
   // Say why the picker is €-only, rather than letting a failed network call
   // look like a feature that was never built.
   const note = document.getElementById('fx-note');
   if (note) {
-    const degraded = fxError && avail.length === 1;
+    const degraded = state.fxError && avail.length === 1;
     note.textContent = degraded ? 'live rates unavailable — € only' : '';
-    note.title = degraded ? fxError : '';
+    note.title = degraded ? state.fxError : '';
     note.style.display = degraded ? '' : 'none';
   }
 }
@@ -4115,9 +3698,9 @@ function populateCurrencySelect() {
 // Persist the chosen currency to the user's own settings row (best-effort;
 // per-user via RLS, mirrors persistHolding). No-op when signed out.
 async function persistCurrency() {
-  if (!sbUser) return;
-  const { error } = await sbClient.from('user_settings')
-    .upsert({ user_id: sbUser.id, currency: displayCurrency }, { onConflict: 'user_id' });
+  if (!state.sbUser) return;
+  const { error } = await state.sbClient.from('user_settings')
+    .upsert({ user_id: state.sbUser.id, currency: state.displayCurrency }, { onConflict: 'user_id' });
   if (error) setStatus('portfolio-status', 'Currency not saved: ' + error.message, true);
 }
 
@@ -4135,14 +3718,14 @@ function renderPortfolio() {
 
   // Trailing 7d/30d change of the whole basket's value, date-windowed like the
   // momentum table (percentages are FX-neutral, so no currency conversion).
-  const valChg = portfolioValueChange(holdings, historicalData, histDates);
+  const valChg = portfolioValueChange(state.holdings, state.historicalData, state.histDates);
   const chgSpan = v => v == null
     ? '<span style="color:var(--muted)">—</span>'
     : `<span style="color:${pnlColor(v)}">${withSign(fmt(Math.abs(v), 1) + '%', v)}</span>`;
 
   // Realised P&L across every recorded sale (lifetime) — shown even when all
   // holdings are closed, so a fully-sold portfolio still reports its result.
-  const realised = realisedPnL(sales);
+  const realised = realisedPnL(state.sales);
   const holdingTiles = rows.length ? `
     <div class="portfolio-tile"><div class="lbl">Cost basis</div><div class="val">${money(totalCost)}</div></div>
     <div class="portfolio-tile">
@@ -4157,13 +3740,13 @@ function renderPortfolio() {
     </div>` : '';
   // Realised Profit & Loss is a permanent summary tile (shown whenever the
   // summary is — i.e. any holdings or sales), reading €0 until the first sale.
-  const realisedTile = (rows.length || sales.length) ? `
+  const realisedTile = (rows.length || state.sales.length) ? `
     <div class="portfolio-tile">
       <div class="lbl">Realised Profit & Loss</div>
       <div class="val" style="color:${pnlColor(realised.realised)}">${withSign(money(Math.abs(realised.realised)), realised.realised)}</div>
-      <div class="sub" style="color:var(--muted)">${sales.length ? `${realised.units} unit${realised.units === 1 ? '' : 's'} sold` : 'no sales yet'}</div>
+      <div class="sub" style="color:var(--muted)">${state.sales.length ? `${realised.units} unit${realised.units === 1 ? '' : 's'} sold` : 'no sales yet'}</div>
     </div>` : '';
-  summaryEl.style.display = (rows.length || sales.length) ? '' : 'none';
+  summaryEl.style.display = (rows.length || state.sales.length) ? '' : 'none';
   summaryEl.innerHTML = holdingTiles + realisedTile;
 
   // A large portfolio would push Concentration / Alerts / Transaction Log off
@@ -4171,7 +3754,7 @@ function renderPortfolio() {
   // Valuable" list of the top few (rows are already value-sorted). "View all"
   // expands to the full card grid; only condensed when there are more than
   // MOST_VALUABLE_N holdings (below that the condensed list == the full one).
-  const condensed = rows.length > MOST_VALUABLE_N && !portfolioShowAll;
+  const condensed = rows.length > MOST_VALUABLE_N && !state.portfolioShowAll;
   grid.classList.toggle('mv-collapsed', condensed);
   if (!rows.length) {
     grid.innerHTML = `<div class="portfolio-empty">No holdings yet — search a product, enter quantity and the price you paid, then “Add”.</div>`;
@@ -4195,7 +3778,7 @@ function renderPortfolio() {
     btn.addEventListener('click', () => startPortfolioSell(btn.dataset.product)));
   const mvToggle = grid.querySelector('.mv-toggle');
   if (mvToggle) mvToggle.addEventListener('click', () => {
-    portfolioShowAll = mvToggle.dataset.show === '1';
+    state.portfolioShowAll = mvToggle.dataset.show === '1';
     renderPortfolio();
   });
 
@@ -4328,8 +3911,8 @@ function renderPortfolioValueChart() {
   if (!wrap || !empty || !canvas) return;
 
   const rate = fxRate();
-  const valuesEur = portfolioValueSeries(holdings, historicalData, histDates.length);
-  const costTotalEur = Object.entries(holdings).reduce((s, [, h]) =>
+  const valuesEur = portfolioValueSeries(state.holdings, state.historicalData, state.histDates.length);
+  const costTotalEur = Object.entries(state.holdings).reduce((s, [, h]) =>
     s + (Number(h.quantity) || 0) * (Number(h.costBasis) || 0), 0);
 
   // The expand control only makes sense while there is a chart to enlarge.
@@ -4345,7 +3928,7 @@ function renderPortfolioValueChart() {
   empty.style.display = 'none';
 
   const values = timePoints(valuesEur.map(v => v * rate));
-  const costLine = timePoints(histDates.map(() => costTotalEur * rate));
+  const costLine = timePoints(state.histDates.map(() => costTotalEur * rate));
 
   if (portfolioValueChart) portfolioValueChart.destroy();
   portfolioValueChart = new Chart(canvas, {
@@ -4416,12 +3999,12 @@ function renderBalancer(portfolioRowsArg) {
 
   // Set label per release date (a "set" = products sharing a release).
   const setNameByRelease = {};
-  groupSets(products).forEach(s => { setNameByRelease[s.release] = s.label; });
+  groupSets(state.products).forEach(s => { setNameByRelease[s.release] = s.label; });
   const setNameFor = key => setNameByRelease[key] || key || '—';
 
   // Enrich each holding with its set key, release-year era and type.
   const enriched = rows.map(r => {
-    const p = products.find(pp => pp.name === r.name);
+    const p = state.products.find(pp => pp.name === r.name);
     return {
       name: r.name,
       value: r.curValue,
@@ -4446,7 +4029,7 @@ function renderBalancer(portfolioRowsArg) {
   // portfolio. Over-exposed buckets beyond the cap are surfaced in the count.
   const groupHtml = (title, res, labelFor, key) => {
     const all = res.buckets;
-    const expanded = balancerShowAll[key];
+    const expanded = state.balancerShowAll[key];
     const shown = expanded ? all : all.slice(0, CONC_TOP_N);
     const rowsHtml = shown.map(b => {
       const label = labelFor ? labelFor(b.bucket) : b.bucket;
@@ -4506,16 +4089,16 @@ function renderBalancer(portfolioRowsArg) {
     </div>`;
 
   host.querySelectorAll('.conc-more').forEach(btn => btn.addEventListener('click', () => {
-    balancerShowAll[btn.dataset.conc] = !balancerShowAll[btn.dataset.conc];
+    state.balancerShowAll[btn.dataset.conc] = !state.balancerShowAll[btn.dataset.conc];
     renderBalancer();
   }));
 }
 
 // Load a holding into the editor to correct its exact quantity / cost.
 function startPortfolioEdit(name) {
-  const h = holdings[name];
+  const h = state.holdings[name];
   if (!h) return;
-  portfolioEditName = name;
+  state.portfolioEditName = name;
   const sel = document.getElementById('portfolio-product-select');
   sel.value = name; sel.disabled = true;
   document.getElementById('portfolio-qty').value  = h.quantity;
@@ -4526,8 +4109,8 @@ function startPortfolioEdit(name) {
 }
 
 function exitPortfolioEdit() {
-  portfolioEditName = null;
-  portfolioSellName = null;
+  state.portfolioEditName = null;
+  state.portfolioSellName = null;
   const sel = document.getElementById('portfolio-product-select');
   if (sel) sel.disabled = false;
   const qtyEl = document.getElementById('portfolio-qty');
@@ -4545,10 +4128,10 @@ function exitPortfolioEdit() {
 // quantity to sell + sale price per unit. Commit records a disposal and draws
 // the holding down (see commitSale).
 function startPortfolioSell(name) {
-  const h = holdings[name];
+  const h = state.holdings[name];
   if (!h) return;
-  portfolioEditName = null;
-  portfolioSellName = name;
+  state.portfolioEditName = null;
+  state.portfolioSellName = name;
   const sel = document.getElementById('portfolio-product-select');
   sel.value = name; sel.disabled = true;
   const qtyEl = document.getElementById('portfolio-qty');
@@ -4567,12 +4150,12 @@ function startPortfolioSell(name) {
 // and blend cost basis to a weighted average (creating the holding if it's new).
 // Auto-saves the affected row.
 function commitHolding() {
-  if (portfolioSellName) { commitSale(); return; }
+  if (state.portfolioSellName) { commitSale(); return; }
   const sel    = document.getElementById('portfolio-product-select');
   const qtyEl  = document.getElementById('portfolio-qty');
   const costEl = document.getElementById('portfolio-cost');
   const errEl  = document.getElementById('portfolio-editor-error');
-  const editing = portfolioEditName;
+  const editing = state.portfolioEditName;
   const name = editing || sel.value.trim();
   const qty  = parseFloat(qtyEl.value);
   const cost = parseFloat(costEl.value);
@@ -4590,16 +4173,16 @@ function commitHolding() {
     // purchases log — the ledger records real buys/sells, and holdings stays the
     // source of truth for the current position (the deliberate boundary of the
     // parallel-log model). Only the aggregate is overridden.
-    holdings[name] = { quantity: qty, costBasis: cost };  // override exact
+    state.holdings[name] = { quantity: qty, costBasis: cost };  // override exact
     exitPortfolioEdit();
   } else {
-    const ex = holdings[name];
+    const ex = state.holdings[name];
     if (ex) {
       const totalQty = ex.quantity + qty;
       const blended  = totalQty > 0 ? (ex.quantity * ex.costBasis + qty * cost) / totalQty : cost;
-      holdings[name] = { quantity: totalQty, costBasis: round2(blended) };
+      state.holdings[name] = { quantity: totalQty, costBasis: round2(blended) };
     } else {
-      holdings[name] = { quantity: qty, costBasis: cost };
+      state.holdings[name] = { quantity: qty, costBasis: cost };
     }
     // Record the buy as its own ledger event (append-only) — the buy half the
     // blended holding above would otherwise lose.
@@ -4608,7 +4191,7 @@ function commitHolding() {
       name, quantity: qty, unitPrice: round2(cost),
       boughtOn: new Date().toISOString().slice(0, 10),
     };
-    purchases.push(purchase);
+    state.purchases.push(purchase);
     persistPurchase(purchase);
     sel.value = ''; qtyEl.value = ''; costEl.value = '';
   }
@@ -4617,8 +4200,8 @@ function commitHolding() {
 }
 
 function removeHolding(name) {
-  delete holdings[name];
-  if (portfolioEditName === name) exitPortfolioEdit();
+  delete state.holdings[name];
+  if (state.portfolioEditName === name) exitPortfolioEdit();
   renderPortfolio();
   deleteHoldingRow(name);
 }
@@ -4626,21 +4209,21 @@ function removeHolding(name) {
 // ── Auto-save: one row at a time (upsert on change, delete on remove). RLS
 // scopes every row to auth.uid(), so this only ever touches the caller's rows.
 async function persistHolding(name) {
-  if (!sbUser) return;
-  const id = sbProductIds[name];
-  const h  = holdings[name];
+  if (!state.sbUser) return;
+  const id = state.sbProductIds[name];
+  const h  = state.holdings[name];
   if (!id || !h) return;
-  const { error } = await sbClient.from('holdings')
-    .upsert({ user_id: sbUser.id, product_id: id, quantity: h.quantity, cost_basis: h.costBasis },
+  const { error } = await state.sbClient.from('holdings')
+    .upsert({ user_id: state.sbUser.id, product_id: id, quantity: h.quantity, cost_basis: h.costBasis },
             { onConflict: 'user_id,product_id' });
   setStatus('portfolio-status', error ? '✕ Save failed: ' + error.message : '✓ Saved', !!error);
 }
 async function deleteHoldingRow(name) {
-  if (!sbUser) return;
-  const id = sbProductIds[name];
+  if (!state.sbUser) return;
+  const id = state.sbProductIds[name];
   if (!id) return;
-  const { error } = await sbClient.from('holdings').delete()
-    .eq('user_id', sbUser.id).eq('product_id', id);
+  const { error } = await state.sbClient.from('holdings').delete()
+    .eq('user_id', state.sbUser.id).eq('product_id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
 }
 
@@ -4649,8 +4232,8 @@ async function deleteHoldingRow(name) {
 // draw the holding down (remove it when fully sold). The cost basis of the
 // remainder is unchanged — a partial sale doesn't move the weighted average.
 function commitSale() {
-  const name    = portfolioSellName;
-  const h       = holdings[name];
+  const name    = state.portfolioSellName;
+  const h       = state.holdings[name];
   const qtyEl   = document.getElementById('portfolio-qty');
   const priceEl = document.getElementById('portfolio-cost');   // repurposed: sale price
   const errEl   = document.getElementById('portfolio-editor-error');
@@ -4669,38 +4252,38 @@ function commitSale() {
     name, quantity: qty, salePrice: round2(price), costBasis: h.costBasis,
     soldOn: new Date().toISOString().slice(0, 10),
   };
-  sales.push(sale);
+  state.sales.push(sale);
   persistSale(sale);
 
   const remaining = round2(h.quantity - qty);
-  if (remaining > 0) { holdings[name] = { quantity: remaining, costBasis: h.costBasis }; persistHolding(name); }
-  else               { delete holdings[name]; deleteHoldingRow(name); }
+  if (remaining > 0) { state.holdings[name] = { quantity: remaining, costBasis: h.costBasis }; persistHolding(name); }
+  else               { delete state.holdings[name]; deleteHoldingRow(name); }
 
   exitPortfolioEdit();
   renderPortfolio();
 }
 
 function removeSale(id) {
-  const i = sales.findIndex(s => s.id === id);
+  const i = state.sales.findIndex(s => s.id === id);
   if (i < 0) return;
-  sales.splice(i, 1);
+  state.sales.splice(i, 1);
   renderPortfolio();
   deleteSaleRow(id);
 }
 
 async function persistSale(sale) {
-  if (!sbUser) return;
-  const pid = sbProductIds[sale.name];
+  if (!state.sbUser) return;
+  const pid = state.sbProductIds[sale.name];
   if (!pid) return;
-  const { error } = await sbClient.from('sales').insert({
-    id: sale.id, user_id: sbUser.id, product_id: pid,
+  const { error } = await state.sbClient.from('sales').insert({
+    id: sale.id, user_id: state.sbUser.id, product_id: pid,
     quantity: sale.quantity, sale_price: sale.salePrice, cost_basis: sale.costBasis, sold_on: sale.soldOn,
   });
   setStatus('portfolio-status', error ? '✕ Sale save failed: ' + error.message : '✓ Sale recorded', !!error);
 }
 async function deleteSaleRow(id) {
-  if (!sbUser) return;
-  const { error } = await sbClient.from('sales').delete().eq('user_id', sbUser.id).eq('id', id);
+  if (!state.sbUser) return;
+  const { error } = await state.sbClient.from('sales').delete().eq('user_id', state.sbUser.id).eq('id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
 }
 
@@ -4709,32 +4292,32 @@ async function deleteSaleRow(id) {
 // removePurchase drops just that ledger line (it does NOT touch the holding —
 // the log is a record beside the aggregate, not its source of truth).
 function removePurchase(id) {
-  const i = purchases.findIndex(p => p.id === id);
+  const i = state.purchases.findIndex(p => p.id === id);
   if (i < 0) return;
-  purchases.splice(i, 1);
+  state.purchases.splice(i, 1);
   renderPortfolio();
   deletePurchaseRow(id);
 }
 async function persistPurchase(purchase) {
-  if (!sbUser) return;
-  const pid = sbProductIds[purchase.name];
+  if (!state.sbUser) return;
+  const pid = state.sbProductIds[purchase.name];
   if (!pid) return;
-  const { error } = await sbClient.from('purchases').insert({
-    id: purchase.id, user_id: sbUser.id, product_id: pid,
+  const { error } = await state.sbClient.from('purchases').insert({
+    id: purchase.id, user_id: state.sbUser.id, product_id: pid,
     quantity: purchase.quantity, unit_price: purchase.unitPrice, bought_on: purchase.boughtOn,
   });
   setStatus('portfolio-status', error ? '✕ Buy save failed: ' + error.message : '✓ Buy recorded', !!error);
 }
 async function deletePurchaseRow(id) {
-  if (!sbUser) return;
-  const { error } = await sbClient.from('purchases').delete().eq('user_id', sbUser.id).eq('id', id);
+  if (!state.sbUser) return;
+  const { error } = await state.sbClient.from('purchases').delete().eq('user_id', state.sbUser.id).eq('id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
 }
 
 // Latest € price per product (the buy-side mark-to-market basis for the ledger).
 function latestPriceByName() {
   const m = {};
-  products.forEach(p => { if (p.price != null) m[p.name] = p.price; });
+  state.products.forEach(p => { if (p.price != null) m[p.name] = p.price; });
   return m;
 }
 
@@ -4748,12 +4331,12 @@ function renderLedger() {
   const tbody = document.getElementById('ledger-tbody');
   const badge = document.getElementById('ledger-badge');
   if (!tbody) return;
-  const all = buildLedger(purchases, sales, latestPriceByName());
+  const all = buildLedger(state.purchases, state.sales, latestPriceByName());
   if (badge) badge.textContent = all.length ? `${all.length} transaction${all.length === 1 ? '' : 's'}` : 'no transactions';
   if (empty) empty.style.display = all.length ? 'none' : '';
   if (wrap)  wrap.style.display  = all.length ? '' : 'none';
   // Lead with the most recent few (already newest-first); "View all" expands.
-  const collapsed = all.length > LEDGER_TOP_N && !ledgerShowAll;
+  const collapsed = all.length > LEDGER_TOP_N && !state.ledgerShowAll;
   const rows = collapsed ? all.slice(0, LEDGER_TOP_N) : all;
   const body = rows.map(e => {
     const typeTxt = e.kind === 'sell' ? 'Sell' : (e.opening ? 'Buy · opening' : 'Buy');
@@ -4777,8 +4360,8 @@ function renderLedger() {
   // A full-width footer toggle in its own row, matching the Holdings/Concentration
   // "show all / show fewer" affordance (.board-more-btn).
   const moreRow = all.length > LEDGER_TOP_N
-    ? `<tr class="ledger-more-row"><td colspan="7"><button type="button" class="board-more-btn ledger-toggle" data-show="${ledgerShowAll ? '0' : '1'}">${
-        ledgerShowAll ? `Show recent ${LEDGER_TOP_N} ▴` : `View all ${all.length} transactions ▾`}</button></td></tr>`
+    ? `<tr class="ledger-more-row"><td colspan="7"><button type="button" class="board-more-btn ledger-toggle" data-show="${state.ledgerShowAll ? '0' : '1'}">${
+        state.ledgerShowAll ? `Show recent ${LEDGER_TOP_N} ▴` : `View all ${all.length} transactions ▾`}</button></td></tr>`
     : '';
   tbody.innerHTML = body + moreRow;
   tbody.querySelectorAll('.ledger-remove-btn').forEach(btn =>
@@ -4786,7 +4369,7 @@ function renderLedger() {
       btn.dataset.kind === 'sell' ? removeSale(btn.dataset.id) : removePurchase(btn.dataset.id)));
   const toggle = tbody.querySelector('.ledger-toggle');
   if (toggle) toggle.addEventListener('click', () => {
-    ledgerShowAll = toggle.dataset.show === '1';
+    state.ledgerShowAll = toggle.dataset.show === '1';
     renderLedger();
   });
 }
@@ -4795,7 +4378,7 @@ function renderLedger() {
 // € (everything is stored in €; the display currency is a render-time view). Same
 // one-function, client-side pattern as the .xlsx export.
 function exportLedgerCsv() {
-  const rows = buildLedger(purchases, sales, latestPriceByName());
+  const rows = buildLedger(state.purchases, state.sales, latestPriceByName());
   const header = ['Date', 'Type', 'Product', 'Quantity', 'Unit Price (EUR)', 'Cost Basis (EUR)', 'P&L Kind', 'P&L (EUR)'];
   const esc = v => {
     const s = v == null ? '' : String(v);
@@ -4828,14 +4411,14 @@ function exportLedgerCsv() {
 // what it holds. The complementary weekly service-role Action can capture the
 // all-users set unattended.
 async function downloadFullBackup() {
-  if (!sbUser) { setStatus('entry-status', 'Sign in to back up', true); return; }
+  if (!state.sbUser) { setStatus('entry-status', 'Sign in to back up', true); return; }
   const btn = document.getElementById('backup-db-btn');
   try {
     if (btn) btn.disabled = true;
     setStatus('entry-status', 'Building backup…', false);
     // Paginated reads (products/snapshots/news exceed PostgREST's 1000-row cap).
     const page = (table, order) =>
-      fetchAllRows(() => sbClient.from(table).select('*').order(order, { ascending: true }));
+      fetchAllRows(() => state.sbClient.from(table).select('*').order(order, { ascending: true }));
     const results = {
       products:                    await page('products', 'name'),
       snapshots:                   await allSnapshots(),
@@ -4859,7 +4442,7 @@ async function downloadFullBackup() {
         app: 'Sealed Analytics',
         format: 'sealed-analytics-backup/v1',
         exported_at: new Date().toISOString(),
-        exported_by: sbUser.email || sbUser.id,
+        exported_by: state.sbUser.email || state.sbUser.id,
         note: 'Client-side admin backup, bounded by RLS: shared product data + this ' +
               'admin’s own portfolio. Excludes other users’ private rows and the ' +
               'regenerable cardmarket_expansion_singles cache (rebuild via Sync catalog).',
@@ -4898,7 +4481,7 @@ document.getElementById('ledger-csv-btn').addEventListener('click', exportLedger
 // the age fit moves, something a fixed target can't do. "newly crossed" means
 // the previous snapshot was still above the threshold. All derived here.
 function alertEntry(name) {
-  const a = alerts[name];
+  const a = state.alerts[name];
   if (a == null) return null;
   // Back-compat: a bare number is a legacy fixed € target.
   return typeof a === 'number' ? { type: 'fixed', target: a, pct: null } : a;
@@ -4910,7 +4493,7 @@ function alertTarget(name) {
   const a = alertEntry(name);
   if (!a) return null;
   if (a.type === 'fair') {
-    const p = products.find(pp => pp.name === name);
+    const p = state.products.find(pp => pp.name === name);
     return p ? fairAlertTarget(p.fairPrice, a.pct) : null;
   }
   return a.target;
@@ -4920,9 +4503,9 @@ function alertState(name) {
   const a = alertEntry(name);
   if (!a) return null;
   const target = alertTarget(name);
-  const p = products.find(pp => pp.name === name);
+  const p = state.products.find(pp => pp.name === name);
   const price = p && p.price != null ? p.price : null;
-  const hist = historicalData[name];
+  const hist = state.historicalData[name];
   const past = hist ? hist.price.filter(v => v != null) : [];
   const prev = past.length >= 2 ? past[past.length - 2] : null;
   const triggered    = target != null && price != null && price <= target;
@@ -4931,7 +4514,7 @@ function alertState(name) {
 }
 
 function triggeredAlertCount() {
-  return Object.keys(alerts).filter(n => alertState(n)?.triggered).length;
+  return Object.keys(state.alerts).filter(n => alertState(n)?.triggered).length;
 }
 
 // Bell for the All Products board: gold when a target was just crossed, muted
@@ -4965,7 +4548,7 @@ function renderAlerts() {
   if (!tbody) return;
   populateAlertSelect();
 
-  const names = Object.keys(alerts).sort((a, b) => {
+  const names = Object.keys(state.alerts).sort((a, b) => {
     // Triggered first, then by how far below target (deepest discount on top).
     const sa = alertState(a), sb = alertState(b);
     if (sa.triggered !== sb.triggered) return sa.triggered ? -1 : 1;
@@ -4982,7 +4565,7 @@ function renderAlerts() {
 
   tbody.innerHTML = names.length ? names.map(name => {
     const s = alertState(name);
-    const p = products.find(pp => pp.name === name);
+    const p = state.products.find(pp => pp.name === name);
     const type = p ? p.type : null;
     const status = s.triggered
       ? `<span style="color:var(--accent)"><svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> ${s.newlyCrossed ? 'just hit' : 'at/below'}</span>`
@@ -5005,7 +4588,7 @@ function renderAlerts() {
   tbody.querySelectorAll('.portfolio-remove-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const name = btn.dataset.alert;
-      delete alerts[name];
+      delete state.alerts[name];
       renderAlerts();
       updateTable();       // refresh the board's alert flags
       deleteAlertRow(name); // auto-save
@@ -5032,7 +4615,7 @@ function addOrUpdateAlert() {
   }
   if (errs.length) { errEl.textContent = errs.join(' '); errEl.style.display = 'block'; return; }
   errEl.style.display = 'none';
-  alerts[name] = type === 'fair'
+  state.alerts[name] = type === 'fair'
     ? { type: 'fair', target: null, pct: val }
     : { type: 'fixed', target: val, pct: null };
   sel.value = ''; targetEl.value = '';
@@ -5043,23 +4626,23 @@ function addOrUpdateAlert() {
 
 // ── Auto-save alerts: one row at a time (upsert on change, delete on remove) ──
 async function persistAlert(name) {
-  if (!sbUser) return;
-  const id = sbProductIds[name];
+  if (!state.sbUser) return;
+  const id = state.sbProductIds[name];
   const a = alertEntry(name);
   if (id == null || a == null) return;
-  const { error } = await sbClient.from('alerts')
-    .upsert({ user_id: sbUser.id, product_id: id, alert_type: a.type,
+  const { error } = await state.sbClient.from('alerts')
+    .upsert({ user_id: state.sbUser.id, product_id: id, alert_type: a.type,
               target_price: a.type === 'fixed' ? a.target : null,
               below_pct:    a.type === 'fair'  ? a.pct    : null },
             { onConflict: 'user_id,product_id' });
   setStatus('portfolio-status', error ? '✕ Save failed: ' + error.message : '✓ Saved', !!error);
 }
 async function deleteAlertRow(name) {
-  if (!sbUser) return;
-  const id = sbProductIds[name];
+  if (!state.sbUser) return;
+  const id = state.sbProductIds[name];
   if (id == null) return;
-  const { error } = await sbClient.from('alerts').delete()
-    .eq('user_id', sbUser.id).eq('product_id', id);
+  const { error } = await state.sbClient.from('alerts').delete()
+    .eq('user_id', state.sbUser.id).eq('product_id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
 }
 
@@ -5072,53 +4655,12 @@ document.getElementById('alert-type').addEventListener('change', e => {
   inp.max  = fair ? '90' : '';
 });
 
-
 // ============================================================
 // MODAL DIALOGS — focus management (WCAG 2.4.3, 4.1.2)
 // ============================================================
-// Every .modal-overlay is a real dialog (role/aria-modal/accessible name in the
-// markup). This adds the behaviour those attributes promise: opening moves
-// focus inside, Tab is trapped while it is open, Escape dismisses the topmost
-// one, and closing returns focus to whatever opened it. Without the trap a
-// keyboard user tabs invisibly through the page *behind* the overlay — measured
-// as 6/6 Tab presses landing on background controls.
-const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-// Per-overlay return target: overlays can stack (the enlarged chart opens over
-// the drill-down), so each remembers its own opener.
-const modalReturnFocus = new Map();
-
-// offsetParent is null for anything display:none — skips the .sb-only /
-// .admin-only controls that are present but hidden.
-const focusablesIn = el => [...el.querySelectorAll(FOCUSABLE_SEL)].filter(n => n.offsetParent !== null);
-
-// focusSelector: where to put focus on open. Default is the dialog container
-// itself (tabindex="-1"), so a screen reader announces the dialog and its
-// heading rather than "Close, button"; the form overlays name their first
-// field instead, which is what a person came to type in.
-function openOverlay(id, focusSelector) {
-  const overlay = document.getElementById(id);
-  if (!overlay || overlay.classList.contains('open')) return;
-  modalReturnFocus.set(id, document.activeElement);
-  overlay.classList.add('open');
-  const dialog = overlay.querySelector('.modal') || overlay;
-  const target = focusSelector && overlay.querySelector(focusSelector);
-  (target || dialog).focus();
-}
-
-function closeOverlay(id) {
-  const overlay = document.getElementById(id);
-  if (!overlay || !overlay.classList.contains('open')) return;
-  overlay.classList.remove('open');
-  const back = modalReturnFocus.get(id);
-  modalReturnFocus.delete(id);
-  // Only return focus if the invoking element is still on the page and visible
-  // (a board row can be re-rendered away while the drill-down is open).
-  if (back && document.contains(back) && back.offsetParent !== null) back.focus();
-}
-
-// Overlays that need more than a class removed on close.
-const OVERLAY_CLOSERS = { 'drill-modal': () => closeDrill(), 'chart-zoom-modal': () => closeChartZoom() };
-const topOverlay = () => [...document.querySelectorAll('.modal-overlay.open')].pop() || null;
+// open/close, focus return and the closer registry are js/core/overlays.js.
+registerOverlayCloser('drill-modal', () => closeDrill());
+registerOverlayCloser('chart-zoom-modal', () => closeChartZoom());
 
 // ── Chart zoom: a larger, interactive copy of an analytical chart ──
 // The dense scatter / comparison lines are hard to read inline (worst on a
@@ -5141,13 +4683,13 @@ const ZOOM_SOURCES = {
   hist:       { chart: () => cmpHist.getChart(), title: () => 'Price History', range: 'hist' },
   svb:        { chart: () => cmpSvb.getChart(),  title: () => 'Set Value / Booster — Trend Over Time', range: 'svb' },
   lens:       { chart: () => boardLensChart,
-                title: () => (boardLens === 'relative' ? 'Δ vs peers' : '30-day price change') +
-                             (boardChartMode === 'set' ? ' by set' : ' by product') },
+                title: () => (state.boardLens === 'relative' ? 'Δ vs peers' : '30-day price change') +
+                             (state.boardChartMode === 'set' ? ' by set' : ' by product') },
   portfolio:  { chart: () => portfolioValueChart, title: () => 'Portfolio value', range: 'portfolio', axes: true },
   drillPrice: { chart: () => drillPriceChart,
-                title: () => `${drillProduct || 'Product'} — price history`, range: 'drill' },
+                title: () => `${state.drillProduct || 'Product'} — price history`, range: 'drill' },
   drillSvb:   { chart: () => drillSvbChart,
-                title: () => `${drillProduct || 'Product'} — SV/Booster`, range: 'drill' },
+                title: () => `${state.drillProduct || 'Product'} — SV/Booster`, range: 'drill' },
 };
 
 // ── Landscape on a phone ──
@@ -5222,7 +4764,7 @@ function openChartZoom(key) {
   document.getElementById('chart-zoom-title').textContent = src.title();
   const pills = document.querySelector('.range-pills[data-range="zoom"]');
   pills.hidden = !src.range;
-  if (src.range) { chartRange.zoom = chartRange[src.range]; syncRangePills('zoom'); }
+  if (src.range) { state.chartRange.zoom = state.chartRange[src.range]; syncRangePills('zoom'); }
   const overlay = document.getElementById('chart-zoom-modal');
   openOverlay('chart-zoom-modal');
   enterZoomLandscape(overlay);
@@ -5249,7 +4791,7 @@ function rebuildZoomChart() {
     if (src.axes) delete scales[id].display;
   }
   if (src.range && scales.x) {
-    const b = rangeBounds(chartRange.zoom);
+    const b = rangeBounds(state.chartRange.zoom);
     scales.x.min = b.min; scales.x.max = b.max;
   }
   const options = {
@@ -5292,13 +4834,6 @@ document.querySelectorAll('.chart-expand-btn').forEach(btn => {
 });
 document.getElementById('chart-zoom-close').addEventListener('click', closeChartZoom);
 document.getElementById('chart-zoom-reset').addEventListener('click', () => { if (zoomChart) zoomChart.resetZoom(); });
-
-function dismissTopOverlay() {
-  const top = topOverlay();
-  if (!top) return false;
-  (OVERLAY_CLOSERS[top.id] || (() => closeOverlay(top.id)))();
-  return true;
-}
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { dismissTopOverlay(); return; }
@@ -5359,16 +4894,12 @@ document.getElementById('changelog-close').addEventListener('click', () => close
 document.getElementById('guide-btn').addEventListener('click', () => openOverlay('guide-modal'));
 document.getElementById('guide-close').addEventListener('click', () => closeOverlay('guide-modal'));
 
-
 // ============================================================
 // SCENARIO EXPLORER
 // ============================================================
-// The what-if sandbox lives in the product drill-down and is always scoped to
-// the product being viewed — renderDrill() sets this and calls initScenario().
-let scenarioProduct = products[0].name;
 
 function initScenario() {
-  const p = products.find(p => p.name === scenarioProduct);
+  const p = state.products.find(p => p.name === state.scenarioProduct);
   if (!p) return;
 
   const svSlider = document.getElementById('sv-slider');
@@ -5392,7 +4923,7 @@ function initScenario() {
 }
 
 function updateScenario() {
-  const p = products.find(pr => pr.name === scenarioProduct);
+  const p = state.products.find(pr => pr.name === state.scenarioProduct);
   if (!p) return;
 
   const svVal    = parseFloat(document.getElementById('sv-slider').value);
@@ -5451,7 +4982,6 @@ function updateScenario() {
   }
 }
 
-
 // ── Product drill-down close wiring ──
 // Backdrop click and Escape are handled centrally by the modal-dialog block
 // above (which also restores focus to the board row that opened this).
@@ -5504,26 +5034,6 @@ tabButtons.forEach(btn => {
 // DATA ENTRY TAB
 // ============================================================
 
-// Holds new entries: { productName -> { price, setVal } }
-let entryData = {};
-// Cardmarket URLs: { productName -> url }
-let productUrls = {};
-// Cardmarket product ids (idProduct): { productName -> number } — used by the
-// automated ingestion job to fetch prices; edited in Data Entry, saved to cloud.
-let productCmIds = {};
-// Cardmarket expansion ids (idExpansion): { productName -> number } — the set
-// whose singles make up Set Value. The catalog-refresh Edge Function reads these
-// to know which expansions' card lists to cache. Edited in Data Entry, saved to cloud.
-let productExpIds = {};
-// Promo card Cardmarket ids (idProduct): { productName -> number[] } — the promo
-// single(s) bundled into the product (e.g. an ETB's stamped promo; some products
-// bundle more than one) that aren't part of the set's singles. The daily
-// ingestion job fetches each card's avg30 and writes their SUM into
-// snapshots.promo_value, which is subtracted from price for the pack economics
-// (Price/Booster, SV/Booster, fair price). Edited in Data Entry as a
-// comma-separated list, saved to products.cardmarket_promo_product_ids. Absent /
-// empty array = no promo.
-let productPromoCmIds = {};
 // Parse the Data Entry promo cell (a comma/space-separated list) into a de-duped
 // array of positive integer idProducts. Mirrors normPromoIds() in
 // scripts/cardmarket-lib.mjs (the Node module can't be imported into the browser).
@@ -5538,24 +5048,9 @@ function parsePromoIds(raw) {
 // The promo cell's display value for a product — its buffered ids joined for the
 // text input (empty string when none).
 function promoIdsField(name) {
-  const v = productPromoCmIds[name];
+  const v = state.productPromoCmIds[name];
   return Array.isArray(v) ? v.join(', ') : '';
 }
-// Price lock: { productName -> true } — when locked, the automated Cardmarket
-// ingestion leaves this product's price alone (admin sets it by hand); the
-// manual override for thin-liquidity products. Persisted to products.price_locked.
-let productLocked = {};
-// Per-product pack count: { productName -> number } — overrides the type's
-// default booster count, the mechanism a variable-pack COLLECTION needs (blank
-// for a fixed-count type = use its default). Edited in Data Entry, persisted to
-// products.packs and mirrored as the workbook Summary "Packs" column.
-let productPacks = {};
-// Latest snapshot's advisory data per product, for the low-liquidity review:
-// { productName -> { lowLiq: bool, avg: number|null, low: number|null } }. Read
-// from the newest snapshot in loadFromSupabase; display only.
-let productPriceRef = {};
-// Holds new products added this session (not yet in products array)
-let pendingProducts = [];
 
 function todayLabel() {
   return formatISO(new Date());
@@ -5580,7 +5075,7 @@ document.addEventListener('wheel', e => {
 }, { passive: false });
 
 function getLastHistSnapshot(name) {
-  const h = historicalData[name];
+  const h = state.historicalData[name];
   if (!h) return { price: null, setVal: null };
   const prices = h.price.filter(v => v != null);
   const svs    = h.setVal.filter(v => v != null);
@@ -5593,8 +5088,8 @@ function getLastHistSnapshot(name) {
 // Newest snapshot date in the data. histDates are ISO (YYYY-MM-DD), so a
 // lexicographic max is chronological.
 function latestSnapshotDate() {
-  if (!histDates.length) return null;
-  return histDates.reduce((a, b) => (b > a ? b : a));
+  if (!state.histDates.length) return null;
+  return state.histDates.reduce((a, b) => (b > a ? b : a));
 }
 
 // The data is entered by hand on a monthly cadence, so flag when the newest
@@ -5665,7 +5160,7 @@ const ENTRY_DELTA_BLOCK = 0.80; // 80%
 // Returns true to proceed, false to abort the save/export.
 function confirmSuspiciousEntries(action) {
   const suspicious = [];
-  Object.entries(entryData).forEach(([name, d]) => {
+  Object.entries(state.entryData).forEach(([name, d]) => {
     ['price', 'setVal'].forEach(field => {
       const val = d[field];
       if (val == null || isNaN(val) || val < 0) return;
@@ -5713,15 +5208,15 @@ function renderEntryQuality() {
   const box = document.getElementById('entry-quality');
   if (!box) return;
   const lines = [];
-  snapshotGaps(histDates).forEach(g => {
+  snapshotGaps(state.histDates).forEach(g => {
     lines.push(`⚠ ${g.days} days between snapshots ${g.from} → ${g.to} — a month may have been skipped`);
   });
-  typeOutliers(products).forEach(o => {
+  typeOutliers(state.products).forEach(o => {
     lines.push(`⚠ ${o.name}: SV/Booster ${fmt(o.svPerBooster, 1)}× vs ${fmt(o.peerMedian, 1)}× for its set — check its Type (${o.type})`);
   });
   // Thin-liquidity prices that aren't already under manual control (price-locked):
   // the automated price diverges from the market average, so it wants a look.
-  const thin = products.filter(p => productPriceRef[p.name]?.lowLiq && !productLocked[p.name]).map(p => p.name);
+  const thin = state.products.filter(p => state.productPriceRef[p.name]?.lowLiq && !state.productLocked[p.name]).map(p => p.name);
   if (thin.length) {
     lines.push(`⚠ ${thin.length} thin-liquidity price${thin.length > 1 ? 's' : ''} (trend far from the market average) — review, and lock a manual price if the automated one looks wrong: ${thin.join(', ')}`);
   }
@@ -5736,18 +5231,18 @@ function renderEntryTable() {
 
   // Combine existing products + pending new ones
   const allProducts = [
-    ...products,
-    ...pendingProducts.filter(p => !products.find(ep => ep.name === p.name))
+    ...state.products,
+    ...state.pendingProducts.filter(p => !state.products.find(ep => ep.name === p.name))
   ];
 
   allProducts.forEach(p => {
     const last = getLastHistSnapshot(p.name);
-    const saved = entryData[p.name] || {};
+    const saved = state.entryData[p.name] || {};
 
-    const url = productUrls[p.name] || '';
-    const isPending = !!pendingProducts.find(pp => pp.name === p.name);
-    const locked = !!productLocked[p.name];
-    const ref = productPriceRef[p.name];
+    const url = state.productUrls[p.name] || '';
+    const isPending = !!state.pendingProducts.find(pp => pp.name === p.name);
+    const locked = !!state.productLocked[p.name];
+    const ref = state.productPriceRef[p.name];
     // Thin-liquidity note: the automated price (trend, shown as Last Price) is
     // unreliable when it diverges from the average. Show the spread so the admin
     // can judge and, if needed, lock a manual price.
@@ -5781,13 +5276,13 @@ function renderEntryTable() {
         <input class="entry-input cmid-input" type="number" min="0" step="1" placeholder="id"
           aria-label="${p.name} — Cardmarket product ID"
           data-product="${p.name}"
-          value="${productCmIds[p.name] != null ? productCmIds[p.name] : ''}">
+          value="${state.productCmIds[p.name] != null ? state.productCmIds[p.name] : ''}">
       </td>
       <td style="width:90px;">
         <input class="entry-input expid-input" type="number" min="0" step="1" placeholder="exp"
           aria-label="${p.name} — Cardmarket expansion ID"
           data-product="${p.name}"
-          value="${productExpIds[p.name] != null ? productExpIds[p.name] : ''}">
+          value="${state.productExpIds[p.name] != null ? state.productExpIds[p.name] : ''}">
       </td>
       <td style="width:90px;">
         <input class="entry-input promo-input" type="text" placeholder="id, id…"
@@ -5801,7 +5296,7 @@ function renderEntryTable() {
         <input class="entry-input packs-input" type="number" min="1" step="1" placeholder="${boostersFromType(p.type) ?? ''}"
           aria-label="${p.name} — packs per unit (overrides the type default)"
           data-product="${p.name}"
-          value="${productPacks[p.name] != null ? productPacks[p.name] : ''}">
+          value="${state.productPacks[p.name] != null ? state.productPacks[p.name] : ''}">
       </td>
       <td class="entry-last-price">${last.price != null ? '€' + last.price.toLocaleString('de-DE') : '—'}${thinNote}</td>
       <td class="entry-last-price">${last.setVal != null ? '€' + last.setVal.toLocaleString('de-DE') : '—'}</td>
@@ -5841,8 +5336,8 @@ function renderEntryTable() {
       const name  = e.target.dataset.product;
       const field = e.target.dataset.field;
       const val   = e.target.value !== '' ? parseFloat(e.target.value) : null;
-      if (!entryData[name]) entryData[name] = {};
-      entryData[name][field] = val;
+      if (!state.entryData[name]) state.entryData[name] = {};
+      state.entryData[name][field] = val;
       e.target.classList.toggle('filled', val != null && val >= 0);
       e.target.classList.toggle('error', e.target.value !== '' && (isNaN(val) || val < 0));
       applyEntryDeltaWarning(e.target);
@@ -5870,8 +5365,8 @@ function renderEntryTable() {
     input.addEventListener('input', e => {
       const name = e.target.dataset.product;
       const raw = e.target.value.trim();
-      if (raw === '') delete productCmIds[name];
-      else productCmIds[name] = parseInt(raw, 10);
+      if (raw === '') delete state.productCmIds[name];
+      else state.productCmIds[name] = parseInt(raw, 10);
     });
   });
 
@@ -5880,8 +5375,8 @@ function renderEntryTable() {
     input.addEventListener('input', e => {
       const name = e.target.dataset.product;
       const raw = e.target.value.trim();
-      if (raw === '') delete productExpIds[name];
-      else productExpIds[name] = parseInt(raw, 10);
+      if (raw === '') delete state.productExpIds[name];
+      else state.productExpIds[name] = parseInt(raw, 10);
     });
   });
 
@@ -5892,8 +5387,8 @@ function renderEntryTable() {
     input.addEventListener('input', e => {
       const name = e.target.dataset.product;
       const raw = e.target.value.trim();
-      if (raw === '') delete productPacks[name];
-      else productPacks[name] = parseInt(raw, 10);
+      if (raw === '') delete state.productPacks[name];
+      else state.productPacks[name] = parseInt(raw, 10);
     });
   });
 
@@ -5905,8 +5400,8 @@ function renderEntryTable() {
     input.addEventListener('input', e => {
       const name = e.target.dataset.product;
       const ids = parsePromoIds(e.target.value);
-      if (ids.length) productPromoCmIds[name] = ids;
-      else delete productPromoCmIds[name];
+      if (ids.length) state.productPromoCmIds[name] = ids;
+      else delete state.productPromoCmIds[name];
     });
   });
 
@@ -5916,9 +5411,9 @@ function renderEntryTable() {
   tbody.querySelectorAll('.lock-btn').forEach(btn => {
     btn.addEventListener('click', e => {
       const name = e.currentTarget.dataset.product;
-      if (productLocked[name]) delete productLocked[name];
-      else productLocked[name] = true;
-      setStatus('entry-status', `${productLocked[name] ? '🔒 Locked' : '🔓 Unlocked'} ${name} — Save to cloud to apply`, false);
+      if (state.productLocked[name]) delete state.productLocked[name];
+      else state.productLocked[name] = true;
+      setStatus('entry-status', `${state.productLocked[name] ? '🔒 Locked' : '🔓 Unlocked'} ${name} — Save to cloud to apply`, false);
       renderEntryTable();
     });
   });
@@ -5937,8 +5432,8 @@ function renderEntryTable() {
   tbody.querySelectorAll('.remove-row-btn').forEach(btn => {
     btn.addEventListener('click', e => {
       const name = e.target.dataset.product;
-      pendingProducts = pendingProducts.filter(p => p.name !== name);
-      delete entryData[name];
+      state.pendingProducts = state.pendingProducts.filter(p => p.name !== name);
+      delete state.entryData[name];
       renderEntryTable();
     });
   });
@@ -5952,7 +5447,7 @@ function openUrlEditor(productName) {
   // Don't double-open
   if (cell.querySelector('.url-inline-input')) return;
 
-  const current = productUrls[productName] || '';
+  const current = state.productUrls[productName] || '';
   cell.innerHTML = `
     <div style="display:flex; align-items:center; gap:4px; min-width:220px;">
       <input class="entry-input url-inline-input" type="url" aria-label="Cardmarket URL"
@@ -5975,8 +5470,8 @@ function openUrlEditor(productName) {
 
   const save = () => {
     const val = input.value.trim();
-    if (val) productUrls[productName] = val;
-    else delete productUrls[productName];
+    if (val) state.productUrls[productName] = val;
+    else delete state.productUrls[productName];
     renderEntryTable();
   };
 
@@ -5992,13 +5487,13 @@ function openUrlEditor(productName) {
 // basis for both the progress badge and the "did I fill everything?" check.
 function entryAllProducts() {
   return [
-    ...products,
-    ...pendingProducts.filter(p => !products.find(ep => ep.name === p.name))
+    ...state.products,
+    ...state.pendingProducts.filter(p => !state.products.find(ep => ep.name === p.name))
   ];
 }
 function entryMissingCount() {
   return entryAllProducts().filter(p => {
-    const d = entryData[p.name];
+    const d = state.entryData[p.name];
     return !(d && d.price != null && d.setVal != null);
   }).length;
 }
@@ -6021,7 +5516,7 @@ function updateEntryProgress() {
 function prefillFromLast() {
   entryAllProducts().forEach(p => {
     const last = getLastHistSnapshot(p.name);
-    const d = entryData[p.name] || (entryData[p.name] = {});
+    const d = state.entryData[p.name] || (state.entryData[p.name] = {});
     if (d.price  == null && last.price  != null) d.price  = last.price;
     if (d.setVal == null && last.setVal != null) d.setVal = last.setVal;
   });
@@ -6079,7 +5574,7 @@ function bulkPasteColumn(e, input, tbody) {
     const val = parseEntryNumber(cell);
     if (val == null) return;
     const name = target.dataset.product;
-    (entryData[name] || (entryData[name] = {}))[field] = val;
+    (state.entryData[name] || (state.entryData[name] = {}))[field] = val;
     n++;
   });
   renderEntryTable();
@@ -6100,7 +5595,7 @@ document.getElementById('add-product-btn').addEventListener('click', () => {
   // Validate
   const errs = [];
   if (!name)                           errs.push('Product name is required.');
-  if (products.find(p => p.name === name) || pendingProducts.find(p => p.name === name))
+  if (state.products.find(p => p.name === name) || state.pendingProducts.find(p => p.name === name))
                                         errs.push('A product with this name already exists.');
   if (!release)                        errs.push('Release date is required.');
   if (isNaN(price) || price <= 0)      errs.push('Price must be a positive number.');
@@ -6119,23 +5614,23 @@ document.getElementById('add-product-btn').addEventListener('click', () => {
   errEl.style.display = 'none';
 
   // Add to pending
-  pendingProducts.push({ name, type, release, ...(packs != null ? { packs } : {}) });
-  if (packs != null) productPacks[name] = packs;
+  state.pendingProducts.push({ name, type, release, ...(packs != null ? { packs } : {}) });
+  if (packs != null) state.productPacks[name] = packs;
 
   // Pre-fill entry data with the initial price/sv
-  entryData[name] = { price, setVal: sv };
+  state.entryData[name] = { price, setVal: sv };
 
   // Store URL if provided
   const urlVal = document.getElementById('new-product-url').value.trim();
-  if (urlVal) productUrls[name] = urlVal;
+  if (urlVal) state.productUrls[name] = urlVal;
 
   // Store Cardmarket product id if provided
   const cmidVal = document.getElementById('new-product-cmid').value.trim();
-  if (cmidVal) productCmIds[name] = parseInt(cmidVal, 10);
+  if (cmidVal) state.productCmIds[name] = parseInt(cmidVal, 10);
 
   // Store Cardmarket expansion id if provided
   const expidVal = document.getElementById('new-product-expid').value.trim();
-  if (expidVal) productExpIds[name] = parseInt(expidVal, 10);
+  if (expidVal) state.productExpIds[name] = parseInt(expidVal, 10);
 
   // Clear form
   document.getElementById('new-product-name').value  = '';
@@ -6171,12 +5666,12 @@ function exportXlsx() {
 
   // ── Build Summary sheet rows ──
   // Existing products + newly added pending ones
-  const allExistingProducts = [...products];
-  const newOnes = pendingProducts.filter(p => !allExistingProducts.find(ep => ep.name === p.name));
+  const allExistingProducts = [...state.products];
+  const newOnes = state.pendingProducts.filter(p => !allExistingProducts.find(ep => ep.name === p.name));
 
   // Packs (per-product booster-count override; blank = use the type default).
   // Prefer the edited Data Entry buffer, else the product's own value.
-  const packOf = p => productPacks[p.name] != null ? productPacks[p.name]
+  const packOf = p => state.productPacks[p.name] != null ? state.productPacks[p.name]
                     : (p.packs != null ? p.packs : '');
   const summaryRows = [
     ['Product', 'Type', 'Release Date', 'Packs'],
@@ -6196,10 +5691,10 @@ function exportXlsx() {
   ];
 
   allProductNames.forEach(name => {
-    const h = historicalData[name];
+    const h = state.historicalData[name];
     if (h) {
       // Write existing snapshots
-      histDates.forEach((date, i) => {
+      state.histDates.forEach((date, i) => {
         const price = h.price[i];
         const sv    = h.setVal[i];
         const promo = h.promo ? h.promo[i] : null;
@@ -6209,7 +5704,7 @@ function exportXlsx() {
       });
     }
     // Append this month's new entry if filled (promo is fetched, not entered).
-    const entry = entryData[name];
+    const entry = state.entryData[name];
     if (entry && (entry.price != null || entry.setVal != null)) {
       histRows.push([name, snapLabel, entry.price ?? '', entry.setVal ?? '', '']);
     }
@@ -6228,7 +5723,7 @@ function exportXlsx() {
 
   // ── Build Links sheet ──
   const linkRows = [['Product', 'URL']];
-  Object.entries(productUrls).forEach(([name, url]) => {
+  Object.entries(state.productUrls).forEach(([name, url]) => {
     if (url) linkRows.push([name, url]);
   });
   if (linkRows.length > 1) {
@@ -6252,7 +5747,7 @@ function exportXlsx() {
 function renderRelativeValue() {
   const tbody = document.getElementById('relval-tbody');
   if (!tbody) return;
-  const fit = ageFit;
+  const fit = state.ageFit;
   // The fit quality (age trend / R²) that used to live in this section's own
   // badge now rides the shared board badge; the lens hint says what the view is.
   const badge = document.getElementById('board-badge');
@@ -6263,7 +5758,7 @@ function renderRelativeValue() {
 
   // Search scopes this lens too (like the Value board); a live search
   // force-expands every group so matches are visible.
-  const q = searchTerm.trim().toLowerCase();
+  const q = state.searchTerm.trim().toLowerCase();
   const searching = q !== '';
   const pool = visibleProducts().filter(p => !q || p.name.toLowerCase().includes(q));
   const rows = peerResiduals(pool, fit);   // sorted by residual desc
@@ -6282,8 +5777,8 @@ function renderRelativeValue() {
   const ordered = rows.map(r => byName.get(r.name)).filter(Boolean);
   renderBoardList(tbody, ordered, {
     colspan: 6,
-    expandedEras: relvalExpandedEras,
-    expandedSets: relvalExpandedSets,
+    expandedEras: state.relvalExpandedEras,
+    expandedSets: state.relvalExpandedSets,
     rerender: renderRelativeValue,
     searching,
     leaf: p => relvalRowTr(resByName.get(p.name)),
@@ -6317,7 +5812,7 @@ function relvalRowTr(r) {
 // The math lives in metrics.js (momentum()); this wrapper just resolves the
 // product's history from the app state.
 function computeMomentum(name) {
-  return momentum(historicalData[name], histDates);
+  return momentum(state.historicalData[name], state.histDates);
 }
 function renderMomentum() {
   const tbody = document.getElementById('momentum-tbody');
@@ -6327,7 +5822,7 @@ function renderMomentum() {
   setBoardHint('Recent price action — 7d / 30d change and drawdown from peak, sorted by the deepest dip (a possible buying window).');
 
   // Search scopes this lens too; a live search force-expands every group.
-  const q = searchTerm.trim().toLowerCase();
+  const q = state.searchTerm.trim().toLowerCase();
   const searching = q !== '';
   const rows = visibleProducts().filter(p => !q || p.name.toLowerCase().includes(q))
     .map(p => ({ p, m: computeMomentum(p.name) }))
@@ -6345,8 +5840,8 @@ function renderMomentum() {
   const ordered = rows.map(r => r.p);
   renderBoardList(tbody, ordered, {
     colspan: 7,
-    expandedEras: momentumExpandedEras,
-    expandedSets: momentumExpandedSets,
+    expandedEras: state.momentumExpandedEras,
+    expandedSets: state.momentumExpandedSets,
     rerender: renderMomentum,
     searching,
     leaf: p => momentumRowTr(p, mByName.get(p.name)),
@@ -6388,14 +5883,13 @@ function momentumRowTr(p, m) {
 // ============================================================
 // PRODUCT DRILL-DOWN — one product, one screen
 // ============================================================
-let drillProduct   = null;
 let drillPriceChart = null;
 let drillSvbChart   = null;
 
 function openDrill(name) {
-  const p = products.find(pp => pp.name === name);
+  const p = state.products.find(pp => pp.name === name);
   if (!p) return;
-  drillProduct = name;
+  state.drillProduct = name;
   // Set the accessible name first (focus moves in on open), then SHOW the modal,
   // then build the body. The charts must be created against a *visible*
   // container: a responsive Chart.js canvas built while the dialog is still
@@ -6410,10 +5904,8 @@ function closeDrill() {
   closeOverlay('drill-modal');
   if (drillPriceChart) { drillPriceChart.destroy(); drillPriceChart = null; }
   if (drillSvbChart)   { drillSvbChart.destroy();   drillSvbChart = null; }
-  drillProduct = null;
+  state.drillProduct = null;
 }
-
-const toneColor = t => t === 'good' ? 'var(--accent4)' : t === 'bad' ? 'var(--accent2)' : 'var(--muted)';
 
 // ── Set logos (TCGdex) ──
 // A name→logo-base-URL map, fetched once (lazily, on the first drill-down) from
@@ -6487,10 +5979,10 @@ function renderDrillIdentity(p) {
   img.hidden = true;
   img.removeAttribute('src');
   ensureSetLogos().then(map => {
-    if (drillProduct !== p.name) return;
+    if (state.drillProduct !== p.name) return;
     const base = map[setLogoKey(p.name)];
     if (!base) return;                                   // unmatched → set-name text stays
-    img.onload  = () => { if (drillProduct === p.name) { img.hidden = false; nameEl.hidden = true; } };
+    img.onload  = () => { if (state.drillProduct === p.name) { img.hidden = false; nameEl.hidden = true; } };
     img.onerror = () => { img.hidden = true; nameEl.hidden = false; };
     img.alt = setName + ' set logo';
     img.src = base + '.png';
@@ -6498,7 +5990,7 @@ function renderDrillIdentity(p) {
 }
 
 function renderDrill() {
-  const p = products.find(pp => pp.name === drillProduct);
+  const p = state.products.find(pp => pp.name === state.drillProduct);
   if (!p) return;
   const m = computeMomentum(p.name);
   const v = p.verdict;
@@ -6519,7 +6011,7 @@ function renderDrill() {
   // collector-priced, off the value-density line — inverting the decayed fit would
   // invent a number). Explain that rather than a bare "—". The limit is derived
   // from the current fit, so it moves as the model refits (fairPriceMaxAge()).
-  const maxAge = fairPriceMaxAge(ageFit);
+  const maxAge = fairPriceMaxAge(state.ageFit);
   const beyondModel = p.fairPrice == null && maxAge != null && p.age != null && p.age > maxAge;
   const gapTxt = beyondModel ? `beyond age model (~${fmt(maxAge, 0)} yr)`
     : p.fairGap == null ? '—'
@@ -6583,7 +6075,7 @@ function renderDrill() {
 
   // The what-if sandbox is scoped to the product on screen: point it at this
   // product and seed the sliders from its current values.
-  scenarioProduct = p.name;
+  state.scenarioProduct = p.name;
   initScenario();
 }
 
@@ -6594,7 +6086,7 @@ function renderDrill() {
 function renderDrillLinks(p) {
   const wrap = document.getElementById('drill-links');
   wrap.innerHTML = '';
-  const cmUrl = productUrls[p.name]
+  const cmUrl = state.productUrls[p.name]
     || `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(p.name)}`;
   const ebayUrl = `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent('Pokemon ' + p.name)}`;
   const label = document.createElement('span');
@@ -6615,8 +6107,8 @@ function renderDrillLinks(p) {
 }
 
 function renderDrillPriceChart(p) {
-  const h = historicalData[p.name] || { price: [], setVal: [] };
-  const labels = histDates;
+  const h = state.historicalData[p.name] || { price: [], setVal: [] };
+  const labels = state.histDates;
   // Convert to the active display currency for plotting; the axis/tooltip below
   // then label the already-converted values with symFmt (no second conversion).
   const rate = fxRate();
@@ -6661,7 +6153,7 @@ function renderDrillPriceChart(p) {
   // tracked history grows. Only added when the set has a PACK with price history.
   const loose = loosePackFor(p);
   if (loose) {
-    const lp = historicalData[loose.name];
+    const lp = state.historicalData[loose.name];
     const lb = p.boosters || boostersFromType(p.type);
     if (lp && lp.price && lb) {
       const looseData = labels.map((_, i) => lp.price[i] != null ? lp.price[i] * lb * rate : null);
@@ -6702,10 +6194,10 @@ function renderDrillPriceChart(p) {
 }
 
 function renderDrillSvbChart(p) {
-  const h = historicalData[p.name] || { price: [], setVal: [] };
+  const h = state.historicalData[p.name] || { price: [], setVal: [] };
   const boosters = p.boosters || boostersFromType(p.type) || 1;
   // SV/Booster at each snapshot where both price and set value are present.
-  const data = timePoints(histDates.map((_, i) => {
+  const data = timePoints(state.histDates.map((_, i) => {
     const pr = h.price[i], sv = h.setVal[i];
     return (pr != null && pr > 0 && sv != null) ? (sv * boosters) / pr : null;
   }));
@@ -6737,7 +6229,7 @@ function renderDrillIngredients(p, m) {
   const trusted = fairPriceTrusted();
   const gap = p.fairGap == null ? 'no fair-price read'
     : `${p.fairGap === 0 ? 'at fair' : Math.abs(p.fairGap) + '% ' + (p.fairGap < 0 ? 'under' : 'over')} fair`;
-  const fitTxt = ageFit ? `R² ${ageFit.r2.toFixed(2)} ${trusted ? '(trusted)' : '(weak — verdict ignores fair price)'}` : '—';
+  const fitTxt = state.ageFit ? `R² ${state.ageFit.r2.toFixed(2)} ${trusted ? '(trusted)' : '(weak — verdict ignores fair price)'}` : '—';
   // Momentum signal line, shown only when the buy flag or the sell caution fires
   // (the last-snapshot price move vs the set value) — the same signals the board
   // flags. Omitted when neither is active, to keep the readout to what matters.
@@ -6763,7 +6255,7 @@ function renderDrillIngredients(p, m) {
 // characterise. Swings are %, so no currency conversion; counts/days are units.
 function renderDrillMaturity(p) {
   const sec = document.getElementById('drill-maturity-sec');
-  const dm = dataMaturity(historicalData[p.name], histDates);
+  const dm = dataMaturity(state.historicalData[p.name], state.histDates);
   if (!dm) { sec.style.display = 'none'; return; }
   sec.style.display = '';
   const row = (lbl, val, col = 'var(--text)') =>
@@ -6776,7 +6268,7 @@ function renderDrillMaturity(p) {
   // A young product (below the age-weight threshold) is the risky case the note
   // is about — surface the age in the accent used elsewhere for "watch", not as a
   // verdict, just to draw the eye to what makes it unsettled.
-  const young = p.age != null && p.age >= 0 && p.age < ageThreshold;
+  const young = p.age != null && p.age >= 0 && p.age < state.ageThreshold;
   document.getElementById('drill-maturity').innerHTML = [
     row('Age', ageTxt, young ? 'var(--accent)' : 'var(--muted)'),
     row('Tracked history', `${dm.snapshots} snapshot${dm.snapshots === 1 ? '' : 's'}${span}`,
@@ -6789,9 +6281,9 @@ function renderDrillMaturity(p) {
 function renderDrillHolding(p) {
   const sec = document.getElementById('drill-holding-sec');
   const box = document.getElementById('drill-holding');
-  if (!sbUser) { sec.style.display = 'none'; return; }
+  if (!state.sbUser) { sec.style.display = 'none'; return; }
   sec.style.display = '';
-  const h = holdings[p.name];
+  const h = state.holdings[p.name];
   const parts = [];
   if (h) {
     const r = portfolioRows().find(x => x.name === p.name);
@@ -6964,7 +6456,7 @@ if (typeof Chart === 'undefined' || typeof XLSX === 'undefined') {
 Chart.defaults.color = COLOR.axis;
 Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
 
-recomputeScores(products, ageThreshold); // apply the default age threshold to the initial data
+recomputeScores(state.products, state.ageThreshold); // apply the default age threshold to the initial data
 recomputeFit();                          // age-fit line + per-product fair price (threshold-independent)
 populateEraFilter();                     // fill Era + Set dropdowns and every facet count
 renderSavedViews();                      // list any saved filter combos (localStorage)
@@ -6982,7 +6474,7 @@ renderAlerts();
 updateLastUpdated();
 renderDataSourceBanner();    // honest from the first frame: this is sample data
 initSectionDescriptions();   // static markup — runs once, not on data reload
-buildRangePills();           // the 7D…All pills on every time-series chart
+initRangePills();            // the 7D…All pills on every time-series chart
 document.getElementById('sv-slider').addEventListener('input', updateScenario);
 document.getElementById('price-slider').addEventListener('input', updateScenario);
 document.getElementById('scenario-reset').addEventListener('click', initScenario);
@@ -6991,14 +6483,14 @@ document.getElementById('scenario-reset').addEventListener('click', initScenario
 // just the portfolio) — the ratio metrics (SV/Booster, Wtd. Score) are unchanged
 // by a currency switch, so their charts/tables are left alone.
 document.getElementById('display-currency').addEventListener('change', e => {
-  displayCurrency = e.target.value;
+  state.displayCurrency = e.target.value;
   renderCurrencySensitive();
   persistCurrency();
 });
 // Fetch live FX rates once, then reveal the extra currencies and re-render with
 // real rates (the initial € view is correct meanwhile). Best-effort — a blocked
 // fetch just leaves the picker on €.
-fetchFxRates().then(() => { populateCurrencySelect(); renderCurrencySensitive(); });
+fetchFxRates(reportClientError).then(() => { populateCurrencySelect(); renderCurrencySensitive(); });
 
 // ============================================================
 // AUTO-LOAD pokemon_data.xlsx FROM SAME DIRECTORY (if present)
@@ -7035,10 +6527,6 @@ async function tryAutoLoad() {
 const SB_CFG     = window.SUPABASE_CONFIG || {};
 const SB_ENABLED = !!(SB_CFG.url && SB_CFG.anonKey);
 const SB_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-let sbClient   = null;   // Supabase JS client (created after the SDK loads)
-let sbUser     = null;   // current signed-in auth user, or null
-let sbProductIds = {};   // product name → DB uuid (for writing snapshots)
-let sbLoadedUserId = null; // user whose data is currently loaded (load guard)
 
 // ── Error monitoring, stage 2: the client_errors beacon ──
 // Reports runtime errors (captured by the early handlers near the top of the
@@ -7052,13 +6540,13 @@ const errReportedSeen = new Set();
 
 function reportClientError(entry) {
   try {
-    if (!sbClient) return; // static mode or pre-init: nowhere to send
+    if (!state.sbClient) return; // static mode or pre-init: nowhere to send
     const message = String(entry.message || 'unknown error').slice(0, 500);
     if (errReportedSeen.has(message) || errReportedCount >= ERR_REPORT_MAX) return;
     errReportedSeen.add(message);
     errReportedCount++;
-    sbClient.from('client_errors').insert({
-      user_id: sbUser ? sbUser.id : null,
+    state.sbClient.from('client_errors').insert({
+      user_id: state.sbUser ? state.sbUser.id : null,
       message,
       stack: entry.stack ? String(entry.stack).slice(0, 2000) : null,
       url: location.href.slice(0, 300),
@@ -7083,11 +6571,11 @@ function initErrorReporting() {
 const viewsRecorded = new Set();
 function recordView(view) {
   try {
-    if (!sbClient) return;                 // static mode / pre-init: nowhere to send
+    if (!state.sbClient) return;                 // static mode / pre-init: nowhere to send
     const v = String(view || '').slice(0, 40);
     if (!v || viewsRecorded.has(v)) return; // once per surface per session
     viewsRecorded.add(v);
-    sbClient.from('page_views').insert({ view: v }).then(() => {}, () => {});
+    state.sbClient.from('page_views').insert({ view: v }).then(() => {}, () => {});
   } catch (_) { /* analytics must never break the app */ }
 }
 
@@ -7153,7 +6641,7 @@ function accountMsg(msg, isError) {
 function openDeleteAccountForm() {
   const input = document.getElementById('delete-account-confirm');
   input.value = '';
-  document.getElementById('delete-account-email').textContent = (sbUser && sbUser.email) || '';
+  document.getElementById('delete-account-email').textContent = (state.sbUser && state.sbUser.email) || '';
   document.getElementById('delete-account-btn-confirm').disabled = true;
   deleteAccountMsg('');
   openOverlay('delete-account-overlay', '#delete-account-confirm');
@@ -7178,22 +6666,22 @@ function deleteAccountMsg(msg, isError) {
 // write policies (supabase/schema.sql) are what actually enforce admin-only
 // writes, so a non-admin who forced the UI open still can't save.
 function setAuthedUI(user) {
-  sbUser = user || null;
+  state.sbUser = user || null;
   const root = document.documentElement;
-  if (sbUser) {
-    const isAdmin = !!SB_CFG.adminUserId && sbUser.id === SB_CFG.adminUserId;
+  if (state.sbUser) {
+    const isAdmin = !!SB_CFG.adminUserId && state.sbUser.id === SB_CFG.adminUserId;
     root.classList.add('sb-authed');
     root.classList.toggle('is-admin', isAdmin);
-    document.getElementById('auth-user-email').textContent = sbUser.email || '';
+    document.getElementById('auth-user-email').textContent = state.sbUser.email || '';
     showAuthOverlay(false);
     showDemo(false);          // signed in → full app
   } else {
     root.classList.remove('sb-authed', 'is-admin');
     document.getElementById('auth-user-email').textContent = '';
-    holdings = {};            // clear the previous user's private portfolio
-    alerts = {};              // …and their private price alerts
-    sales = [];               // …and their recorded disposals
-    purchases = [];           // …and their recorded buy events
+    state.holdings = {};            // clear the previous user's private portfolio
+    state.alerts = {};              // …and their private price alerts
+    state.sales = [];               // …and their recorded disposals
+    state.purchases = [];           // …and their recorded buy events
     renderPortfolio();
     renderAlerts();
     updateTable();            // drop any alert flags from the board
@@ -7208,29 +6696,22 @@ function setAuthedUI(user) {
 // table is public-read, so this runs for both signed-in and logged-out (demo)
 // visitors. Fire-and-forget — a news failure never blocks the app or the demo.
 // Only headline + source + link is shown; never article bodies.
-let newsItems = [];
 const NEWS_CATS = [
   { key: 'tcg',       label: 'Pokémon TCG' },   // priority — always first
   { key: 'investing', label: 'Investing' },
   { key: 'business',  label: 'Business' },
 ];
-// External feed text goes into innerHTML, so escape it, and only allow http(s)
-// links (a feed can't inject markup or a javascript: URL).
-const escHtml = s => String(s == null ? '' : s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const safeUrl = u => (/^https?:\/\//i.test(String(u || '')) ? String(u) : '#');
 
 async function loadNews() {
-  if (!sbClient) return;
+  if (!state.sbClient) return;
   try {
-    const { data, error } = await sbClient.from('news')
+    const { data, error } = await state.sbClient.from('news')
       .select('source,category,title,url,published_at')
       .order('published_at', { ascending: false, nullsFirst: false })
       .limit(120);
     if (error) throw error;
-    newsItems = data || [];
-  } catch { newsItems = []; }   // stay silent; the panel simply won't show
+    state.newsItems = data || [];
+  } catch { state.newsItems = []; }   // stay silent; the panel simply won't show
   renderNews();
 }
 
@@ -7253,12 +6734,12 @@ function newsRowHtml(n) {
 }
 
 function renderNews() {
-  const has = newsItems.length > 0;
+  const has = state.newsItems.length > 0;
   // The grouped full list, by category (TCG first, newest within), rendered into
   // the News tab pane (the only .news-full now — the demo teaser/overlay were
   // removed; the demo teases News as an account feature instead).
   const grouped = has ? NEWS_CATS.map(c => {
-    const items = newsItems.filter(n => n.category === c.key).slice(0, 25);
+    const items = state.newsItems.filter(n => n.category === c.key).slice(0, 25);
     return items.length
       ? `<div class="news-group"><div class="news-group-title">${c.label}</div><ul>${items.map(newsRowHtml).join('')}</ul></div>`
       : '';
@@ -7290,7 +6771,7 @@ async function fetchAllRows(makeQuery, pageSize = 1000) {
 
 // A total order for stable snapshot pagination: (product_id, snapshot_date) is
 // unique per the schema (one reading per product per date).
-const allSnapshots = () => fetchAllRows(() => sbClient.from('snapshots').select('*')
+const allSnapshots = () => fetchAllRows(() => state.sbClient.from('snapshots').select('*')
   .order('snapshot_date', { ascending: true }).order('product_id', { ascending: true }));
 
 // Load every product + snapshot for the signed-in user and hand them to the
@@ -7298,19 +6779,19 @@ const allSnapshots = () => fetchAllRows(() => sbClient.from('snapshots').select(
 // snapshot rows back into the aligned price[]/setVal[] arrays the app expects.
 async function loadFromSupabase() {
   const [prodRes, snapRes, setRes, holdRes, alertRes, salesRes, purchasesRes] = await Promise.all([
-    sbClient.from('products').select('*').order('release', { ascending: true }),
+    state.sbClient.from('products').select('*').order('release', { ascending: true }),
     allSnapshots(),
-    sbClient.from('user_settings').select('*').maybeSingle(),
-    sbClient.from('holdings').select('*'),
-    sbClient.from('alerts').select('*'),
+    state.sbClient.from('user_settings').select('*').maybeSingle(),
+    state.sbClient.from('holdings').select('*'),
+    state.sbClient.from('alerts').select('*'),
     // Sales is optional infrastructure: an older deployment without the table
     // just leaves the Realised P&L tile at €0 and the ledger's sell lines empty
     // (handled below), never throws.
-    sbClient.from('sales').select('*'),
+    state.sbClient.from('sales').select('*'),
     // Purchases is likewise optional: an older deployment without the table leaves
     // the buy half of the Transaction Log empty (opening rows are synthesised from
     // the holdings below), never throwing.
-    sbClient.from('purchases').select('*'),
+    state.sbClient.from('purchases').select('*'),
   ]);
   if (prodRes.error) throw prodRes.error;
   if (snapRes.error) throw snapRes.error;
@@ -7320,39 +6801,39 @@ async function loadFromSupabase() {
 
   // Apply saved age threshold (if any) before deriving/rendering.
   if (setRes && !setRes.error && setRes.data && setRes.data.age_threshold != null) {
-    ageThreshold = parseFloat(setRes.data.age_threshold);
+    state.ageThreshold = parseFloat(setRes.data.age_threshold);
     const slider = document.getElementById('age-threshold-slider');
-    if (slider) slider.value = ageThreshold;
+    if (slider) slider.value = state.ageThreshold;
     const disp = document.getElementById('age-threshold-display');
-    if (disp) disp.textContent = ageThreshold.toFixed(1);
+    if (disp) disp.textContent = state.ageThreshold.toFixed(1);
   }
   // Apply saved portfolio currency (tolerates a pre-migration DB with no column).
   if (setRes && !setRes.error && setRes.data && setRes.data.currency) {
-    displayCurrency = setRes.data.currency;
+    state.displayCurrency = setRes.data.currency;
     populateCurrencySelect();
   }
 
   // Distinct snapshot dates, chronologically.
   const newHistDates = [...new Set(snapList.map(s => s.snapshot_date))].sort();
 
-  sbProductIds = {};
-  productCmIds = {};
-  productExpIds = {};
-  productPromoCmIds = {};
-  productLocked = {};
-  productPacks = {};
-  productPriceRef = {};
+  state.sbProductIds = {};
+  state.productCmIds = {};
+  state.productExpIds = {};
+  state.productPromoCmIds = {};
+  state.productLocked = {};
+  state.productPacks = {};
+  state.productPriceRef = {};
   const newHistoricalData = {};
   const newLinks = {};
   const newProducts = productList.map(p => {
-    sbProductIds[p.name] = p.id;
-    if (p.cardmarket_product_id != null) productCmIds[p.name] = p.cardmarket_product_id;
-    if (p.cardmarket_expansion_id != null) productExpIds[p.name] = p.cardmarket_expansion_id;
+    state.sbProductIds[p.name] = p.id;
+    if (p.cardmarket_product_id != null) state.productCmIds[p.name] = p.cardmarket_product_id;
+    if (p.cardmarket_expansion_id != null) state.productExpIds[p.name] = p.cardmarket_expansion_id;
     if (Array.isArray(p.cardmarket_promo_product_ids) && p.cardmarket_promo_product_ids.length) {
-      productPromoCmIds[p.name] = p.cardmarket_promo_product_ids.map(Number);
+      state.productPromoCmIds[p.name] = p.cardmarket_promo_product_ids.map(Number);
     }
-    if (p.price_locked) productLocked[p.name] = true;
-    if (p.packs != null) productPacks[p.name] = p.packs;
+    if (p.price_locked) state.productLocked[p.name] = true;
+    if (p.packs != null) state.productPacks[p.name] = p.packs;
     const byDate = {};
     snapList.filter(s => s.product_id === p.id).forEach(r => { byDate[r.snapshot_date] = r; });
     newHistoricalData[p.name] = {
@@ -7366,7 +6847,7 @@ async function loadFromSupabase() {
     const lastDate = Object.keys(byDate).sort().at(-1);
     if (lastDate) {
       const r = byDate[lastDate];
-      productPriceRef[p.name] = {
+      state.productPriceRef[p.name] = {
         lowLiq: !!r.low_liquidity,
         avg: r.price_avg != null ? Number(r.price_avg) : null,
         low: r.price_low != null ? Number(r.price_low) : null,
@@ -7389,20 +6870,20 @@ async function loadFromSupabase() {
   // via the id map we just built). Rows whose product no longer exists are
   // dropped. applyNewData() → renderPortfolio() reads this.
   const idToName = {};
-  Object.entries(sbProductIds).forEach(([name, id]) => { idToName[id] = name; });
-  holdings = {};
+  Object.entries(state.sbProductIds).forEach(([name, id]) => { idToName[id] = name; });
+  state.holdings = {};
   const holdingCreatedAt = {};   // name → the holding row's date, for opening ledger rows
   (holdRes && !holdRes.error ? holdRes.data || [] : []).forEach(h => {
     const name = idToName[h.product_id];
     if (name) {
-      holdings[name] = { quantity: Number(h.quantity), costBasis: Number(h.cost_basis) };
+      state.holdings[name] = { quantity: Number(h.quantity), costBasis: Number(h.cost_basis) };
       if (h.created_at) holdingCreatedAt[name] = String(h.created_at).slice(0, 10);
     }
   });
-  alerts = {};
+  state.alerts = {};
   (alertRes && !alertRes.error ? alertRes.data || [] : []).forEach(a => {
     const name = idToName[a.product_id];
-    if (name) alerts[name] = {
+    if (name) state.alerts[name] = {
       type:   a.alert_type === 'fair' ? 'fair' : 'fixed',
       target: a.target_price != null ? Number(a.target_price) : null,
       pct:    a.below_pct    != null ? Number(a.below_pct)    : null,
@@ -7412,10 +6893,10 @@ async function loadFromSupabase() {
   // dropped. A `sales` read error (older deployment without the table) leaves the
   // Realised P&L tile at €0 and the ledger's sell lines empty — it never blocks
   // the load.
-  sales = [];
+  state.sales = [];
   (salesRes && !salesRes.error ? salesRes.data || [] : []).forEach(s => {
     const name = idToName[s.product_id];
-    if (name) sales.push({
+    if (name) state.sales.push({
       id: s.id, name, quantity: Number(s.quantity),
       salePrice: Number(s.sale_price), costBasis: Number(s.cost_basis),
       soldOn: s.sold_on,
@@ -7423,10 +6904,10 @@ async function loadFromSupabase() {
   });
   // Recorded buy events (the buy half of the Transaction Log). Optional table —
   // an older deployment without it leaves this empty.
-  purchases = [];
+  state.purchases = [];
   (purchasesRes && !purchasesRes.error ? purchasesRes.data || [] : []).forEach(p => {
     const name = idToName[p.product_id];
-    if (name) purchases.push({
+    if (name) state.purchases.push({
       id: p.id, name, quantity: Number(p.quantity),
       unitPrice: Number(p.unit_price), boughtOn: p.bought_on,
     });
@@ -7437,11 +6918,11 @@ async function loadFromSupabase() {
   // blank. These are display-only — flagged `opening`, never persisted, and not
   // individually removable (removing would desync from the holding). holdings
   // stays the source of truth for the current position; this only fills the log.
-  const loggedNames = new Set(purchases.map(p => p.name));
-  Object.entries(holdings).forEach(([name, h]) => {
+  const loggedNames = new Set(state.purchases.map(p => p.name));
+  Object.entries(state.holdings).forEach(([name, h]) => {
     if (loggedNames.has(name)) return;
-    purchases.push({
-      id: 'opening-' + (sbProductIds[name] || name),
+    state.purchases.push({
+      id: 'opening-' + (state.sbProductIds[name] || name),
       name, quantity: Number(h.quantity), unitPrice: Number(h.costBasis),
       boughtOn: holdingCreatedAt[name] || new Date().toISOString().slice(0, 10),
       opening: true,
@@ -7595,7 +7076,7 @@ async function loadDemo() {
   let productList = [], snapList = [];
   try {
     const [prodRes, snapRes] = await Promise.all([
-      sbClient.from('products').select('*'),
+      state.sbClient.from('products').select('*'),
       allSnapshots(),   // paginated — RLS still scopes anon to the demo slice
     ]);
     if (prodRes.error) throw prodRes.error;
@@ -7704,7 +7185,7 @@ function renderDemo(groups) {
 // Write the current Data Entry state (new products, entered snapshot values,
 // Cardmarket links, age threshold) to Supabase, then reload from the cloud.
 async function saveToSupabase() {
-  if (!sbUser) { setStatus('entry-status', 'Sign in to save to the cloud', true); return; }
+  if (!state.sbUser) { setStatus('entry-status', 'Sign in to save to the cloud', true); return; }
   if (!confirmSuspiciousEntries('Save to cloud')) return;
   if (!confirmIfIncomplete('Save to cloud')) return;
   const btn = document.getElementById('save-cloud-btn');
@@ -7714,42 +7195,42 @@ async function saveToSupabase() {
     setStatus('entry-status', 'Saving to cloud…', false);
 
     // 1. Insert brand-new (pending) products, capturing their DB ids.
-    const newOnes = pendingProducts.filter(p => !products.find(ep => ep.name === p.name));
+    const newOnes = state.pendingProducts.filter(p => !state.products.find(ep => ep.name === p.name));
     for (const p of newOnes) {
-      const { data, error } = await sbClient.from('products')
+      const { data, error } = await state.sbClient.from('products')
         .insert({ name: p.name, type: p.type, release: p.release,
-                  packs: productPacks[p.name] ?? null,
-                  cardmarket_url: productUrls[p.name] || null,
-                  cardmarket_product_id: productCmIds[p.name] ?? null,
-                  cardmarket_expansion_id: productExpIds[p.name] ?? null,
-                  cardmarket_promo_product_ids: productPromoCmIds[p.name]?.length ? productPromoCmIds[p.name] : null,
-                  price_locked: !!productLocked[p.name] })
+                  packs: state.productPacks[p.name] ?? null,
+                  cardmarket_url: state.productUrls[p.name] || null,
+                  cardmarket_product_id: state.productCmIds[p.name] ?? null,
+                  cardmarket_expansion_id: state.productExpIds[p.name] ?? null,
+                  cardmarket_promo_product_ids: state.productPromoCmIds[p.name]?.length ? state.productPromoCmIds[p.name] : null,
+                  price_locked: !!state.productLocked[p.name] })
         .select('id').single();
       if (error) throw error;
-      sbProductIds[p.name] = data.id;
+      state.sbProductIds[p.name] = data.id;
     }
 
     // 2. Update Cardmarket link + product/expansion ids + price-lock on existing
     //    products (whichever the admin has touched).
-    const metaNames = new Set([...Object.keys(productUrls), ...Object.keys(productCmIds), ...Object.keys(productExpIds), ...Object.keys(productPromoCmIds), ...Object.keys(productLocked), ...Object.keys(productPacks)]);
+    const metaNames = new Set([...Object.keys(state.productUrls), ...Object.keys(state.productCmIds), ...Object.keys(state.productExpIds), ...Object.keys(state.productPromoCmIds), ...Object.keys(state.productLocked), ...Object.keys(state.productPacks)]);
     for (const name of metaNames) {
-      const id = sbProductIds[name];
+      const id = state.sbProductIds[name];
       if (!id || newOnes.find(p => p.name === name)) continue;
-      const { error } = await sbClient.from('products')
-        .update({ cardmarket_url: productUrls[name] || null,
-                  packs: productPacks[name] ?? null,
-                  cardmarket_product_id: productCmIds[name] ?? null,
-                  cardmarket_expansion_id: productExpIds[name] ?? null,
-                  cardmarket_promo_product_ids: productPromoCmIds[name]?.length ? productPromoCmIds[name] : null,
-                  price_locked: !!productLocked[name] })
+      const { error } = await state.sbClient.from('products')
+        .update({ cardmarket_url: state.productUrls[name] || null,
+                  packs: state.productPacks[name] ?? null,
+                  cardmarket_product_id: state.productCmIds[name] ?? null,
+                  cardmarket_expansion_id: state.productExpIds[name] ?? null,
+                  cardmarket_promo_product_ids: state.productPromoCmIds[name]?.length ? state.productPromoCmIds[name] : null,
+                  price_locked: !!state.productLocked[name] })
         .eq('id', id);
       if (error) throw error;
     }
 
     // 3. Upsert this snapshot's entered values (one row per product per date).
     const rows = [];
-    Object.entries(entryData).forEach(([name, d]) => {
-      const id = sbProductIds[name];
+    Object.entries(state.entryData).forEach(([name, d]) => {
+      const id = state.sbProductIds[name];
       if (!id) return;
       if (d.price == null && d.setVal == null) return;
       rows.push({
@@ -7758,19 +7239,19 @@ async function saveToSupabase() {
       });
     });
     if (rows.length) {
-      const { error } = await sbClient.from('snapshots')
+      const { error } = await state.sbClient.from('snapshots')
         .upsert(rows, { onConflict: 'product_id,snapshot_date' });
       if (error) throw error;
     }
 
     // 4. Persist the age-threshold setting.
-    const { error: setErr } = await sbClient.from('user_settings')
-      .upsert({ user_id: sbUser.id, age_threshold: ageThreshold });
+    const { error: setErr } = await state.sbClient.from('user_settings')
+      .upsert({ user_id: state.sbUser.id, age_threshold: state.ageThreshold });
     if (setErr) throw setErr;
 
     // 5. Reset the entry buffers and reload the authoritative cloud state.
-    entryData = {};
-    pendingProducts = [];
+    state.entryData = {};
+    state.pendingProducts = [];
     await loadFromSupabase();
     renderEntryTable();
     setStatus('entry-status', '✓ Saved to cloud — ' + rows.length + ' value(s) for “' + snapLabel + '”'
@@ -7795,7 +7276,7 @@ async function resolveCardmarketIds() {
   if (btn) btn.disabled = true;
   setStatus('entry-status', 'Resolving Cardmarket ids…', false);
   try {
-    const { data, error } = await sbClient.functions.invoke('cardmarket-resolve-ids');
+    const { data, error } = await state.sbClient.functions.invoke('cardmarket-resolve-ids');
     if (error) throw error;
     const filled = data && data.filled != null ? data.filled : 0;
     const unresolved = (data && data.unresolved) || [];
@@ -7825,7 +7306,7 @@ async function syncCatalog() {
   if (btn) btn.disabled = true;
   setStatus('entry-status', 'Syncing catalog from Cardmarket… (this reads a large file, ~1 min)', false);
   try {
-    const { data, error } = await sbClient.functions.invoke('cardmarket-catalog-refresh');
+    const { data, error } = await state.sbClient.functions.invoke('cardmarket-catalog-refresh');
     if (error) throw error;
     const n = data && data.expansions != null ? data.expansions : 0;
     const cards = data && data.cards != null ? data.cards : 0;
@@ -7858,13 +7339,13 @@ function wireAuthControls() {
 
   document.getElementById('auth-signin-btn').addEventListener('click', async () => {
     showAuthError('');
-    const { error } = await sbClient.auth.signInWithPassword({ email: email(), password: pass() });
+    const { error } = await state.sbClient.auth.signInWithPassword({ email: email(), password: pass() });
     if (error) showAuthError(error.message);
   });
 
   document.getElementById('auth-signup-btn').addEventListener('click', async () => {
     showAuthError('');
-    const { data, error } = await sbClient.auth.signUp({ email: email(), password: pass() });
+    const { data, error } = await state.sbClient.auth.signUp({ email: email(), password: pass() });
     if (error) { showAuthError(error.message); return; }
     if (data && data.user && !data.session) {
       showAuthError('Account created — check your email to confirm, then sign in.');
@@ -7879,7 +7360,7 @@ function wireAuthControls() {
     showAuthError('');
     const addr = email();
     if (!addr) { showAuthError('Enter your email address first, then choose “Forgot your password?”.'); return; }
-    const { error } = await sbClient.auth.resetPasswordForEmail(addr, {
+    const { error } = await state.sbClient.auth.resetPasswordForEmail(addr, {
       // Back to this page: the recovery token arrives in the URL fragment and
       // the SDK turns it into a PASSWORD_RECOVERY event on load.
       redirectTo: window.location.href.split('#')[0],
@@ -7894,7 +7375,7 @@ function wireAuthControls() {
   });
 
   document.getElementById('auth-signout-btn').addEventListener('click', async () => {
-    await sbClient.auth.signOut();
+    await state.sbClient.auth.signOut();
   });
 
   document.getElementById('save-cloud-btn').addEventListener('click', saveToSupabase);
@@ -7917,7 +7398,7 @@ function wireAuthControls() {
   // Enable the destructive button only when the typed email matches the account.
   delConfirmInput.addEventListener('input', () => {
     const typed = delConfirmInput.value.trim().toLowerCase();
-    const own = ((sbUser && sbUser.email) || '').toLowerCase();
+    const own = ((state.sbUser && state.sbUser.email) || '').toLowerCase();
     delConfirmBtn.disabled = !own || typed !== own;
   });
   const submitDeleteAccount = async () => {
@@ -7925,11 +7406,11 @@ function wireAuthControls() {
     delConfirmBtn.disabled = true;
     deleteAccountMsg('Deleting your account…', false);
     try {
-      const { error } = await sbClient.functions.invoke('delete-account');
+      const { error } = await state.sbClient.functions.invoke('delete-account');
       if (error) throw error;
       deleteAccountMsg('✓ Account deleted. Signing you out…', false);
       // The user row is gone; end the session so the app returns to the demo.
-      setTimeout(async () => { await sbClient.auth.signOut(); closeOverlay('delete-account-overlay'); }, 1200);
+      setTimeout(async () => { await state.sbClient.auth.signOut(); closeOverlay('delete-account-overlay'); }, 1200);
     } catch (err) {
       delConfirmBtn.disabled = false;
       reportClientError({ message: 'Account deletion failed: ' + (err.message || err), stack: err.stack });
@@ -7978,7 +7459,7 @@ function wireAuthControls() {
     const btn = document.getElementById('account-save-btn');
     btn.disabled = true;
     accountMsg('Updating…', false);
-    const { error } = await sbClient.auth.updateUser({ password: pw });
+    const { error } = await state.sbClient.auth.updateUser({ password: pw });
     btn.disabled = false;
     if (error) { accountMsg(error.message, true); return; }
     accountMsg('✓ Password updated.', false);
@@ -8001,7 +7482,7 @@ function wireAuthControls() {
   }
   try {
     const sdk = await loadSupabaseSdk();
-    sbClient = sdk.createClient(SB_CFG.url, SB_CFG.anonKey);
+    state.sbClient = sdk.createClient(SB_CFG.url, SB_CFG.anonKey);
     initErrorReporting(); // drain early-captured errors, report new ones live
     wireAuthControls();
 
@@ -8010,15 +7491,15 @@ function wireAuthControls() {
     // The sbLoadedUserId guard makes loading idempotent, so token refreshes
     // and window refocus (which can re-emit SIGNED_IN) never reload the data
     // and clobber unsaved Data Entry edits.
-    sbClient.auth.onAuthStateChange((event, session) => {
+    state.sbClient.auth.onAuthStateChange((event, session) => {
       setAuthedUI(session ? session.user : null);
       // Arriving back through a recovery link: Supabase signs the user in with
       // a short-lived recovery session and fires this. Send them straight to
       // the password form — the session is only good for setting a new one.
       if (event === 'PASSWORD_RECOVERY') openPasswordRecovery();
       const uid = session ? session.user.id : null;
-      if (uid && uid !== sbLoadedUserId) {
-        sbLoadedUserId = uid;
+      if (uid && uid !== state.sbLoadedUserId) {
+        state.sbLoadedUserId = uid;
         // Cover the sign-in → cloud-load transition with the boot splash, so the
         // brief `sample` state between revealing the app UI and loadFromSupabase()
         // finishing never flashes its "sample data" banner. loadFromSupabase()
@@ -8045,7 +7526,7 @@ function wireAuthControls() {
         });
       } else if (!uid) {
         // Logged out (initial load or sign-out) → show the pre-login demo.
-        sbLoadedUserId = null;
+        state.sbLoadedUserId = null;
         loadDemo();
       }
     });

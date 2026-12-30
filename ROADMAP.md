@@ -775,6 +775,8 @@ right but poorly built) or **Feature** (something new).
   invariants and `scale:measure` read the split files, and `npm run style:diff`
   proves each move leaves every computed style unchanged. **Phase 1 done**: the stylesheet is
   seven `css/` files in its original cascade order, proven style-identical.
+  **Phase 2 done**: all mutable app state is one `state` object
+  (`js/core/state.js`), and the shared helpers are `js/core/` + `js/charts/` modules.
 
 - **Non-linear fair-price curve — investigated; keep linear.** *(Investigate →
   decided.)* The fair price inverts a **linear** OLS fit of SV/Booster vs age

@@ -593,9 +593,17 @@ js/
   `v2`; `tests/pwa.spec.mjs` now reads the cache name from `sw.js`). `style:diff`
   against the pre-split `main` is clean on all 14 views. Re-homing rules into
   better files comes later, as separate small changes.
-- **Phase 2 — core modules.** `state.js` (+ the `state.` renames), `sample-data.js`,
-  format / fx / palette / overlays, and the chart helpers. The largest but most
-  mechanical diff.
+- **Phase 2 — core modules. ✅ Done.** `js/core/state.js` holds the 58 pieces of
+  mutable app state in one `state` object (549 references rewritten to `state.x`
+  with a scope-aware parser pass, so locals that shadow a name, object keys and
+  strings were untouched); `sample-data.js`, `format.js`, `fx.js`, `palette.js`,
+  `overlays.js` and `charts/time-axis.js` hold the moved helpers. Where core code
+  used to call a feature, the feature now registers with it
+  (`registerOverlayCloser`, `registerRangeTarget`, and `fetchFxRates(reportError)`
+  takes the error beacon), so `core/` imports no feature. Chart instances, timers
+  and caches stay with their features (moved in Phase 3). `style:diff` is clean on
+  all 14 views, and the cold load is unchanged (359 → 362 ms at 36×24), so no
+  `modulepreload` was needed.
 - **Phase 3 — features, one module per commit,** in this order: Data Entry,
   portfolio, cloud, drill-down, analysis — full suite after each.
 - **Phase 4 — `app.js` and cleanup.** The single render list; remove the inline
