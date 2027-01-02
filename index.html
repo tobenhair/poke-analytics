@@ -137,6 +137,7 @@
 <link rel="modulepreload" href="js/portfolio/holdings.js">
 <link rel="modulepreload" href="js/portfolio/ledger.js">
 <link rel="modulepreload" href="js/portfolio/value-chart.js">
+<link rel="modulepreload" href="js/ui/dialogs.js">
 <link rel="modulepreload" href="js/ui/explainers.js">
 <link rel="modulepreload" href="js/ui/tabs.js">
 <link rel="modulepreload" href="metrics.js">
@@ -1007,7 +1008,7 @@
       <h2 class="section-eyebrow">Where to go</h2>
       <div class="welcome-cards">
 
-        <div class="panel welcome-card" onclick="document.querySelector('.tab-bar .tab-btn[data-tab=&quot;analysis&quot;]').click()">
+        <div class="panel welcome-card">
           <div class="welcome-card-head">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-analysis"/></svg>
             <button type="button" class="card-title" data-goto="analysis">Analysis</button>
@@ -1017,7 +1018,7 @@
           drill-down, with a what-if sandbox scoped to it.</p>
         </div>
 
-        <div class="panel welcome-card sb-only" onclick="document.querySelector('.tab-bar .tab-btn[data-tab=&quot;portfolio&quot;]').click()">
+        <div class="panel welcome-card sb-only">
           <div class="welcome-card-head">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-portfolio"/></svg>
             <button type="button" class="card-title" data-goto="portfolio">Portfolio</button>
@@ -1027,7 +1028,7 @@
           price alerts on a euro target or on the fair price.</p>
         </div>
 
-        <div class="panel welcome-card admin-only" onclick="document.querySelector('.tab-bar .tab-btn[data-tab=&quot;entry&quot;]').click()">
+        <div class="panel welcome-card admin-only">
           <div class="welcome-card-head">
             <svg class="icon icon-lg" aria-hidden="true"><use href="#i-entry"/></svg>
             <button type="button" class="card-title" data-goto="entry">Data Entry</button>

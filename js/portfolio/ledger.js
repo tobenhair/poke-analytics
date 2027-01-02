@@ -128,3 +128,8 @@ export function exportLedgerCsv() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
+
+// Wired once at start-up (app.js).
+export function wireLedger() {
+  document.getElementById('ledger-csv-btn').addEventListener('click', exportLedgerCsv);
+}

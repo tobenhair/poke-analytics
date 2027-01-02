@@ -91,3 +91,10 @@ export function updateScenario() {
     sig.style.color = ui.color; sig.style.borderColor = ui.border;
   }
 }
+
+// The what-if sliders. Wired once at start-up (app.js).
+export function wireScenario() {
+  document.getElementById('sv-slider').addEventListener('input', updateScenario);
+  document.getElementById('price-slider').addEventListener('input', updateScenario);
+  document.getElementById('scenario-reset').addEventListener('click', initScenario);
+}

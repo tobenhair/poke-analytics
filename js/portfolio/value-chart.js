@@ -11,7 +11,7 @@
 // currency changes. One Chart.js instance in the destroy-and-recreate pattern.
 
 import { isNarrowViewport } from '../app.js';
-import { timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
+import { registerRangeTarget, timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
 import { money } from '../core/format.js';
 import { fxRate } from '../core/fx.js';
 import { COLOR, alpha } from '../core/palette.js';
@@ -106,4 +106,9 @@ export function renderPortfolioValueChart() {
       }),
     },
   });
+}
+
+// Its range pills re-window the chart. Wired once at start-up (app.js).
+export function wireValueChart() {
+  registerRangeTarget('portfolio', { charts: () => [portfolioValueChart] });
 }

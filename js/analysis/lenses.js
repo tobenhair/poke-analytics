@@ -236,3 +236,19 @@ function momentumRowTr(p, m) {
   tr.querySelector('.row-open').addEventListener('click', e => { e.stopPropagation(); openDrill(p.name); });
   return tr;
 }
+
+// Wired once at start-up (app.js).
+export function wireLenses() {
+  // The comparison chart's Sets ⇄ Products toggle (Relative / Momentum lenses).
+  document.querySelectorAll('#board-chart-mode .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      state.boardChartMode = pill.dataset.mode;
+      document.querySelectorAll('#board-chart-mode .pill').forEach(p => {
+        const on = p.dataset.mode === state.boardChartMode;
+        p.classList.toggle('active', on);
+        p.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderBoardLensChart();
+    });
+  });
+}

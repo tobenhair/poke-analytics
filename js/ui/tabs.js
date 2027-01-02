@@ -26,3 +26,32 @@ export function activateTab(btn, focusIt) {
   if (btn.dataset.tab === 'entry') initEntryTab();
   recordView(btn.dataset.tab);   // privacy-friendly, anonymous view count (no-op in static mode)
 }
+
+// Wired once at start-up (app.js).
+export function wireTabs() {
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => activateTab(btn, false));
+    btn.addEventListener('keydown', e => {
+      const keys = { ArrowRight: 1, ArrowLeft: -1 };
+      if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
+      // Hidden tabs (.sb-only / .admin-only) must be skipped, not landed on.
+      const shown = tabButtons.filter(b => b.offsetParent !== null);
+      if (!shown.length) return;
+      e.preventDefault();
+      const i = shown.indexOf(btn);
+      const next = e.key === 'Home' ? shown[0]
+        : e.key === 'End' ? shown[shown.length - 1]
+        : shown[(i + keys[e.key] + shown.length) % shown.length];
+      activateTab(next, true);
+    });
+  });
+
+  // Welcome cards: the whole card navigates for the mouse; its title button is
+  // the keyboard/screen-reader affordance, and its click bubbles to the card.
+  document.querySelectorAll('.welcome-card').forEach(card => {
+    const goto = card.querySelector('.card-title').dataset.goto;
+    card.addEventListener('click', () => {
+      document.querySelector(`.tab-bar .tab-btn[data-tab="${goto}"]`)?.click();
+    });
+  });
+}

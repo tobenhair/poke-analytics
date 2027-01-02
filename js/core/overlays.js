@@ -57,3 +57,27 @@ export function dismissTopOverlay() {
   (OVERLAY_CLOSERS[top.id] || (() => closeOverlay(top.id)))();
   return true;
 }
+
+// Every .modal-overlay: Escape closes the top one, Tab stays inside it, and a
+// backdrop click closes it. Wired once at start-up (app.js).
+export function wireOverlays() {
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { dismissTopOverlay(); return; }
+    if (e.key !== 'Tab') return;
+    const open = topOverlay();
+    if (!open) return;
+    const items = focusablesIn(open);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    const outside = !open.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || outside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || outside)) { e.preventDefault(); first.focus(); }
+  });
+
+  // Backdrop click closes, for every overlay.
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === e.currentTarget) dismissTopOverlay();
+    });
+  });
+}

@@ -6,7 +6,7 @@
 
 import { visibleProducts } from '../analysis/filters.js';
 import { toggleSelection } from '../analysis/selection.js';
-import { timePoints, timeTooltipTitle, timeXScale } from './time-axis.js';
+import { registerRangeTarget, timePoints, timeTooltipTitle, timeXScale } from './time-axis.js';
 import { symFmt } from '../core/format.js';
 import { curMeta, fxRate } from '../core/fx.js';
 import { COLOR, COMPARE_CAP, COMPARE_PALETTE, alpha } from '../core/palette.js';
@@ -184,7 +184,9 @@ function createCompareView(cfg) {
     sync();
   }
 
-  function init() {
+  // Wired once at start-up (app.js); the render list draws it (refresh).
+  function wire() {
+    registerRangeTarget(cfg.rangeKey, { charts: () => [chart] });   // its range pills re-window it
     const mg = el(cfg.modeId);
     if (mg) mg.querySelectorAll('.pill').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -208,10 +210,9 @@ function createCompareView(cfg) {
       if (!sel.includes(key) && sel.length < COMPARE_CAP) sel.push(key);
       sync();
     });
-    refresh();
   }
 
-  return { init, refresh, syncSelection, getChart: () => chart };
+  return { wire, refresh, syncSelection, getChart: () => chart };
 }
 // §06 Price History — price per product, in the active display currency (set
 // mode rolls up as average price-per-booster, since a raw average across a box
@@ -313,3 +314,12 @@ export const cmpSvb = createCompareView({
     return ['', 'Low value vs booster cost'];
   }
 });
+
+// The SV/Booster chart's per-product divisor (set value ÷ SV/Booster), rebuilt on
+// every data load.
+export function rebuildSvbDivisor() {
+  Object.keys(svbDivisor).forEach(k => delete svbDivisor[k]);
+  state.products.forEach(p => {
+    if (p.setVal && p.svPerBooster) svbDivisor[p.name] = p.setVal / p.svPerBooster;
+  });
+}

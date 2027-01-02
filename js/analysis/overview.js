@@ -182,3 +182,16 @@ export function renderOverview() {
   list.innerHTML = ranked.map((p, i) => startCard(p, lens, i + 1)).join('');
   wirePicks(list, ranked);
 }
+
+// Wired once at start-up (app.js).
+export function wireOverview() {
+  // The "Where to start" lens toggle (Safe / Deal / Value) re-ranks the lead
+  // shortlist without touching anything else. syncLensPills() reflects the
+  // effective lens (Deal falls back to Safe on a weak fit).
+  document.querySelectorAll('#start-lens .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      state.startLens = pill.dataset.lens;
+      renderOverview();
+    });
+  });
+}

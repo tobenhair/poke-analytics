@@ -70,7 +70,20 @@ export function renderSelectionBar() {
 }
 // The board-row checkbox that toggles a product in the shared selection. Product
 // names are already inlined unescaped across the board rows (admin-controlled
-// data), so this matches; escHtml isn't usable here (it's in the TDZ during INIT).
+// data), so the checkbox matches the row it sits in.
 export function selCheckbox(name) {
   return `<input type="checkbox" class="sel-check" data-name="${name}"${state.selectedProducts.has(name) ? ' checked' : ''} aria-label="Select ${name} to compare in the charts">`;
+}
+
+// Wired once at start-up (app.js).
+export function wireSelection() {
+  // Cross-filter: a board-row checkbox toggles its product in the shared selection
+  // that drives every chart. Delegated (one document listener) so it survives every
+  // board re-render across all three lenses.
+  document.addEventListener('change', e => {
+    const cb = e.target.closest('.sel-check');
+    if (!cb) return;
+    toggleSelection(cb.dataset.name, cb.checked);
+  });
+  document.getElementById('clear-selection').addEventListener('click', clearSelection);
 }

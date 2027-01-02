@@ -7,10 +7,10 @@
 import { fairPriceTrusted, loosePackFor } from '../app.js';
 import { isBuySignal, isSellSignal } from '../analysis/board.js';
 import { computeMomentum } from '../analysis/lenses.js';
-import { timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
+import { registerRangeTarget, timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
 import { fmt, money, symFmt, typeBadge } from '../core/format.js';
 import { fxRate } from '../core/fx.js';
-import { closeOverlay, openOverlay } from '../core/overlays.js';
+import { closeOverlay, openOverlay, registerOverlayCloser } from '../core/overlays.js';
 import { COLOR, alpha, categoryColor, toneColor } from '../core/palette.js';
 import { SET_LOGO_SKU_RE, ensureSetLogos, setLogoKey } from '../core/sets.js';
 import { state } from '../core/state.js';
@@ -376,4 +376,14 @@ function renderDrillHolding(p) {
     parts.push(`<div class="drill-ingredient"><span class="lbl">Price alert</span><span style="color:${hit ? 'var(--accent)' : 'var(--muted)'}">${hit ? '<svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg> ' : ''}buy ${lbl}${hit ? ' · hit' : ''}</span></div>`);
   }
   box.innerHTML = parts.length ? parts.join('') : `<div class="portfolio-empty" style="padding:14px;">No holding or alert set for this product — add one in the Portfolio tab.</div>`;
+}
+
+// Wired once at start-up (app.js). Backdrop click and Escape are core/overlays.js
+// (which also returns focus to the row that opened the drill-down).
+export function wireDrill() {
+  registerOverlayCloser('drill-modal', () => closeDrill());
+  // Its range pills re-window both charts.
+  registerRangeTarget('drill', { charts: () => [drillPriceChart, drillSvbChart] });
+
+  document.getElementById('drill-close').addEventListener('click', closeDrill);
 }

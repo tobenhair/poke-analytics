@@ -424,3 +424,9 @@ async function deleteSaleRow(id) {
   const { error } = await state.sbClient.from('sales').delete().eq('user_id', state.sbUser.id).eq('id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
 }
+
+// The holdings editor. Wired once at start-up (app.js).
+export function wireHoldings() {
+  document.getElementById('portfolio-add-btn').addEventListener('click', commitHolding);
+  document.getElementById('portfolio-cancel-btn').addEventListener('click', exitPortfolioEdit);
+}

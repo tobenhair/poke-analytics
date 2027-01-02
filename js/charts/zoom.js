@@ -7,8 +7,8 @@
 import { boardLensChart } from '../analysis/lenses.js';
 import { cmpHist, cmpSvb } from './compare.js';
 import { scatterChart } from './scatter.js';
-import { rangeBounds, syncRangePills } from './time-axis.js';
-import { closeOverlay, openOverlay } from '../core/overlays.js';
+import { rangeBounds, registerRangeTarget, syncRangePills } from './time-axis.js';
+import { closeOverlay, openOverlay, registerOverlayCloser } from '../core/overlays.js';
 import { state } from '../core/state.js';
 import { drillPriceChart, drillSvbChart } from '../drill/drill.js';
 import { portfolioValueChart } from '../portfolio/value-chart.js';
@@ -171,4 +171,24 @@ export function closeChartZoom() {
   zoomKey = null;
   exitZoomLandscape(document.getElementById('chart-zoom-modal'));
   closeOverlay('chart-zoom-modal');
+}
+
+// Wired once at start-up (app.js).
+export function wireChartZoom() {
+  registerOverlayCloser('chart-zoom-modal', () => closeChartZoom());
+  registerRangeTarget('zoom', { rebuild: () => rebuildZoomChart() });
+
+  // Leaving native fullscreen (the Android back gesture) closes the view with it.
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement && zoomNativeLandscape) closeChartZoom();
+  });
+  // Turning the phone while the view is open flips between the rotated and the
+  // plain layout — rebuild so pinch/pan follow.
+  ZOOM_PORTRAIT_MQ.addEventListener('change', () => { if (zoomChart) rebuildZoomChart(); });
+
+  document.querySelectorAll('.chart-expand-btn').forEach(btn => {
+    btn.addEventListener('click', () => openChartZoom(btn.dataset.chart));
+  });
+  document.getElementById('chart-zoom-close').addEventListener('click', closeChartZoom);
+  document.getElementById('chart-zoom-reset').addEventListener('click', () => { if (zoomChart) zoomChart.resetZoom(); });
 }
