@@ -47,7 +47,7 @@
    the window is anchored on (the latest snapshot). */
 .range-pills { display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
 .range-pills .pill { padding: 4px 10px; font-size: var(--text-xs); }
-.cmp-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 2px; }
+.cmp-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 2px; padding: 0 var(--pad-x); }
 .cmp-chip {
   display: inline-flex; align-items: center; gap: 7px;
   padding: 5px 7px 5px 10px; border-radius: var(--radius-pill);
@@ -67,7 +67,7 @@
   transition: color 0.2s var(--ease);
 }
 .cmp-chip button:hover { color: var(--accent2); }
-.cmp-empty { color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-sm); letter-spacing: 0.02em; }
+.cmp-empty { padding-bottom: 12px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: var(--text-sm); letter-spacing: 0.02em; }
 
 /* Portfolio balancer — concentration bars + rebalance shortlist. Built from
    tokens: blue = neutral share, red = over-exposed (a risk), green = a deal. */

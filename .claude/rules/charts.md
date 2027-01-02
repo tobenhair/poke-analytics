@@ -58,6 +58,11 @@ paths:
   **rebuilds** the clone (`rebuildZoomChart()`) rather than tweaking options —
   the zoom plugin pins its `'original'` limits on first use. A new time-series
   chart should pass a range key to `timeXScale` and add a container.
+- **A comparison view with nothing to draw shows no chart** (§03/§04, at
+  first, after Clear, or when the filters hide every selected product). `createCompareView()`
+  destroys the chart and hides the canvas, range pills and expand button, leaving
+  the hint in the chip row. An empty Chart.js time axis starts at 0 and would
+  label every tick 1970-01-01.
 - **The sealed index chart is short on purpose** (`js/charts/market-index.js`,
   80px on desktop, 96px when stacked), so Where to start stays near the top. Its
   date labels are flat, because slanted ones would take half the height. It drops

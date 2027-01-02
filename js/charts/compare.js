@@ -129,14 +129,22 @@ function createCompareView(cfg) {
       if (ex) { datasets.push(ex.dataset); extraScales = ex.scale; }
     }
 
+    if (chart) { chart.destroy(); chart = null; }
+    // Nothing to draw: no chart, range pills or expand button, only the hint in
+    // the chip row. An axis without points would start at 0, which is 1970.
+    const canvas = el(cfg.canvasId);
+    const empty = !datasets.some(d => d.data.length);
+    canvas.closest('.chart-panel').hidden = empty;
+    canvas.closest('.panel').querySelector('.chart-expand-btn').hidden = empty;
+    if (empty) return;
+
     const scales = Object.assign(
       { x: timeXScale({ color: COLOR.axis, font: { family: 'DM Mono', size: 10 } }, cfg.rangeKey) },
       mode === 'product' ? cfg.productScale(hasExtra) : cfg.setScale(),   // set + era share the roll-up (per-booster) axis
       extraScales
     );
 
-    if (chart) chart.destroy();
-    chart = new Chart(el(cfg.canvasId), {
+    chart = new Chart(canvas, {
       type: 'line',
       data: { datasets },   // {x,y} time points — no category labels
       options: {
