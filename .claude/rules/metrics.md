@@ -93,7 +93,8 @@ loose packs itself, it only never makes PACK a type.
 - **A new product joins once two prices in a row agree**, so a bad first price
   can't enter. A real jump between its first two prices is therefore not counted.
 - **A missing price is carried for up to 14 index dates**, as a zero move. After
-  that the product drops out, and returns like a new one, without a jump.
+  that the product drops out, and returns like a new one, without a jump. Only
+  dates with at least `MIN_PRODUCTS` prices count towards the 14.
 - **A date with too few prices has no level (`null`).** It needs `MIN_PRODUCTS`
   prices and at least half the basket, so a partial ingestion can't set the level.
   Below `MIN_PRODUCTS`, nothing changes that date. Below half the basket, missing
@@ -103,6 +104,9 @@ loose packs itself, it only never makes PACK a type.
   and run up to `asOf`, which can be older than the last snapshot date.
 - **A group can start later than the whole index**, and is 100 on its own `start`.
   Two levels are comparable only when their `start` is the same.
+- **The UI hides a group whose `asOf` is more than 14 days behind the whole
+  index.** A group of exactly `MIN_PRODUCTS` members stops getting levels as soon
+  as one price goes missing, and its last level would otherwise look current.
 
 It tracks price only, not Set Value, and has no liquidity filter. It is a ratio,
 so the display currency doesn't affect it. It describes the market and is not a

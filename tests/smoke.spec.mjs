@@ -339,11 +339,55 @@ test('the sealed index ignores the filters and the currency, and lists its group
   expect(pageErrors).toEqual([]);
 });
 
-test('an index group whose prices stopped earlier says which day its changes are from', async ({ page }) => {
-  await openIndex(page, { staleBundles: true });
+test('an index group that fell behind shows its date, and is left out after 14 days', async ({ page }) => {
+  // The index runs to 9 September, the 40th date; 26 Bundle dates end 14 days before it.
+  await openIndex(page, { bundleDays: 26 });
   await page.locator('#index-groups-btn').click();
+  const bundle = page.locator('#index-groups-tbody tr', { hasText: 'Bundle' });
   await expect(page.locator('.index-stale')).toHaveCount(1);
-  await expect(page.locator('#index-groups-tbody tr', { hasText: 'Bundle' })).toContainText('as of 4 Sep 2026');
+  await expect(bundle).toContainText('as of 26 Aug 2026');
+
+  await routeIndexWorkbook(page, { bundleDays: 25 });
+  await page.reload();
+  await page.locator('.tab-btn[data-tab="analysis"]').click();
+  await expect(page.locator('#index-asof')).toContainText('9 Sep 2026');
+  await page.locator('#index-groups-btn').click();
+  await expect(page.locator('#index-groups-tbody tr').first()).toBeVisible();
+  await expect(bundle).toHaveCount(0);
+});
+
+test('index ranges end at the last level when newer snapshots have none', async ({ page }) => {
+  await openIndex(page, { packOnlyDays: 10 });
+  await expect(page.locator('#index-asof')).toContainText('9 Sep 2026');
+  const end = Date.parse('2026-09-09');
+  const week = { min: end - 7 * 86400000, max: end };
+
+  await page.locator('.range-pills[data-range="index"] .pill', { hasText: '7D' }).click();
+  expect(await readIndex(page)).toMatchObject(week);
+  await page.locator('.chart-expand-btn[data-chart="index"]').click();
+  await expect.poll(() => readIndex(page, 'chart-zoom-canvas')).toMatchObject(week);
+  await page.keyboard.press('Escape');
+});
+
+test('"How it\'s built" opens the method dialog on the index, other links at the top', async ({ page }) => {
+  await openIndex(page);
+  const top = (sel) => page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top
+    - document.querySelector('#method-modal .modal').getBoundingClientRect().top, sel);
+
+  const link = page.locator('#market-index .method-open');
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#method-index')).toBeFocused();
+  const y = await top('#method-index');
+  expect(y).toBeGreaterThanOrEqual(0);
+  expect(y).toBeLessThan(60);
+  await page.keyboard.press('Escape');
+  await expect(link).toBeFocused();
+
+  await page.locator('footer .method-open').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#method-modal .modal')).toBeFocused();
+  expect(await page.locator('#method-modal .modal').evaluate((m) => m.scrollTop)).toBe(0);
 });
 
 test('time-series line charts are continuous — no default point markers', async ({ page }) => {

@@ -1334,6 +1334,49 @@ test('sealedIndex: losing most of the basket for good pauses the index, not free
   assert.equal(idx.count, 1);
 });
 
+test('sealedIndex: a repeated artefact is not confirmed by the earlier one', () => {
+  // The normal price in between clears the first 9, so the second 9 is new again.
+  assertLevels(indexOf([[100, 100, 9, 100, 9, 100], [50, 50, 50, 50, 50, 50]]),
+    [100, 100, 100, 100, 100, 100], 1e-9);
+});
+
+test('sealedIndex: a price that returns resets the count of missed dates', () => {
+  // Three misses in total but never two in a row, so maxMissed 2 is not exceeded.
+  const idx = indexOf([[100, 100, null, 100, null, 100, null], Array(7).fill(50)], { maxMissed: 2 });
+  assert.equal(idx.count, 2);
+});
+
+test('sealedIndex: by default 14 missed dates are carried and the 15th drops the product', () => {
+  const gap = n => [[100, 100, ...Array(n).fill(null)], Array(n + 2).fill(50)];
+  assert.equal(indexOf(gap(14)).count, 2);
+  assert.equal(indexOf(gap(15)).count, 1);
+});
+
+test('sealedIndex: dates below minProducts do not count as missed', () => {
+  // Dates 3-5 have one price (< 2), so they are skipped. On date 6 A has missed
+  // one counted date, not four, and is still held when it returns on date 7:
+  // (140/100 × 1 × 1)^(1/3) = 1.118689 → 111.869
+  const idx = indexOf([
+    [100, 100, null, null, null, null, 140],
+    [50, 50, null, null, null, 50, 50],
+    [20, 20, 20, 20, 20, 20, 20],
+  ], { minProducts: 2, maxMissed: 2 });
+  assertLevels(idx, [100, 100, null, null, null, 100, 111.869]);
+});
+
+test('sealedIndex: the half-basket bar rounds up', () => {
+  // Basket of 3, one priced: 1 < ceil(3/2) = 2, so there is no level.
+  assertLevels(indexOf([[100, 100, null], [100, 100, null], [50, 50, 55]]), [100, 100, null]);
+});
+
+test('sealedIndex: dropping out also forgets an unconfirmed price', () => {
+  // 200 was waiting when A expired. 210 must not be confirmed by it: A is not
+  // back in the basket yet, and the level stays 100 (not √(210/200) → 102.47).
+  const idx = indexOf([[100, 100, 200, null, null, null, 210], Array(7).fill(50)], { maxMissed: 2 });
+  assertLevels(idx, Array(7).fill(100), 1e-9);
+  assert.equal(idx.count, 1);
+});
+
 test('sealedIndex: starts on the first valid date on or after the base', () => {
   // July prices are ignored and the base date itself is missing from the axis.
   const dates = ['2026-07-30', '2026-07-31', '2026-08-03', '2026-08-04'];

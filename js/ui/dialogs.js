@@ -6,12 +6,20 @@
 // Wired once at start-up (app.js).
 import { closeOverlay, openOverlay } from '../core/overlays.js';
 
+// The scroll position is set every time: the dialog keeps its last one, and
+// focus() alone would leave the section's heading at the bottom edge.
+function openMethod(section) {
+  openOverlay('method-modal', section);
+  if (section) document.querySelector(section).scrollIntoView({ block: 'start' });
+  else document.querySelector('#method-modal .modal').scrollTop = 0;
+}
+
 export function wireInfoDialogs() {
-  // Fair-price method dialog. Three openers: the board's confidence button, and
-  // the demo page's and Welcome tab's "How the fair price works" links — the
-  // method is the same explanation whichever side of the login you are on.
+  // "How the numbers work": the fair price and the sealed index, the same
+  // explanation whichever side of the login you are on. An opener may name the
+  // section it is about in data-focus; the others start at the top.
   [...document.querySelectorAll('.method-open')].forEach(btn => {
-    btn.addEventListener('click', () => openOverlay('method-modal'));
+    btn.addEventListener('click', () => openMethod(btn.dataset.focus));
   });
   document.getElementById('method-close').addEventListener('click', () => closeOverlay('method-modal'));
 

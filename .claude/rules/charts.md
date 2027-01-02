@@ -46,9 +46,11 @@ paths:
   untouched, and Chart.js sizes the y-axis from only the points inside the x
   bounds, so a short window rescales. `rangeBounds()` anchors on the latest
   snapshot and clamps to the first, so a range longer than the history equals
-  All. **A chart that starts later than the history registers its own first
-  date**: `registerRangeTarget(key, { charts, first: () => ms })`. Without it the
-  sealed index's 6M and 1Y would open on empty months before August 2026. The key
+  All. **A chart that covers less than the history registers its own ends**:
+  `registerRangeTarget(key, { charts, first: () => ms, last: () => ms })`. Without
+  `first` the sealed index's 6M and 1Y would open on empty months before August
+  2026; without `last` its 7D would be empty once the newest snapshots have too
+  few prices for a level. The key
   therefore goes along to `rangeBounds(days, key)` everywhere, and the enlarged
   view passes its *source's* key. A pill click updates the live chart in place (`setChartRange()` →
   `RANGE_TARGETS`); re-renders read the state. The enlarged view opens at the

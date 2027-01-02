@@ -530,7 +530,7 @@ test('the sealed index keeps the Analysis tab accessible and the answer near the
                table: wrap.scrollWidth - wrap.clientWidth };
     });
     expect(Math.max(size.doc, size.body), `page width at ${width}px`).toBeLessThanOrEqual(width);
-    if (width === 390) expect(size.table, 'the group table fits a phone').toBeLessThanOrEqual(0);
+    expect(size.table, `the group table fits at ${width}px`).toBeLessThanOrEqual(0);
   }
   expect(pageErrors).toEqual([]);
 });

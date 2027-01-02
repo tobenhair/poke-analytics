@@ -59,29 +59,31 @@ export function timeTooltipTitle(items) {
 // only the points inside the x bounds, so a short window rescales to what's in
 // view. The window is anchored on the latest snapshot and never reaches back
 // past the first one, so a range longer than the history just shows it all. A
-// chart that starts later than the history registers its own first date (`first`).
-// Keys: index (the sealed index), hist / svb (§03/§04), portfolio, drill (both drill-down charts), zoom
-// (the enlarged clone). Session-only state; each re-render reads it.
+// chart that covers less than the history registers its own ends (`first`, `last`).
+// Keys: index (the sealed index), hist / svb (§03/§04), portfolio, drill (both
+// drill-down charts), zoom (the enlarged clone). Session-only state; each re-render reads it.
 const TIME_RANGES = [['7D', 7], ['30D', 30], ['6M', 182], ['1Y', 365], ['All', 0]];
 
 const DAY_MS = 86400000;
 
-// `key` names the chart the window is for: a target with a `first()` replaces the
-// history's first date with its own.
+// `key` names the chart the window is for: a target's `first()` / `last()`
+// replace the history's first / last date.
 export function rangeBounds(days, key) {
   if (!days) return { min: undefined, max: undefined };
   const ts = histTimes().filter(Number.isFinite);
   if (!ts.length) return { min: undefined, max: undefined };
-  const max = Math.max(...ts);
-  const first = RANGE_TARGETS[key]?.first?.() ?? Math.min(...ts);
+  const target = RANGE_TARGETS[key];
+  const max = target?.last?.() ?? Math.max(...ts);
+  const first = target?.first?.() ?? Math.min(...ts);
   return { min: Math.max(first, max - days * DAY_MS), max };
 }
 
 // What each key drives: `charts()` returns the live chart(s) to re-window in
 // place, or `rebuild()` re-creates the view (the enlarged chart — the zoom plugin
-// pins its limits on first use). `first()` is optional: the chart's first date in
-// ms, when it starts later than the history. Features register their own; resolved lazily,
-// because the charts are created later.
+// pins its limits on first use). `first()` and `last()` are optional: the
+// chart's own first and last date in ms, when it covers less than the history.
+// Features register their own; resolved lazily, because the charts are created
+// later.
 const RANGE_TARGETS = {};
 
 export function registerRangeTarget(key, target) { RANGE_TARGETS[key] = target; }

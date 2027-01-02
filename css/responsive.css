@@ -132,6 +132,9 @@
      tokens keeps everything on-scale (no per-element font-size overrides). */
   :root { --text-2xs: 0.68rem; --text-xs: 0.72rem; }
   .kpi-row { grid-template-columns: 1fr; }
+  /* All four index columns fit at 320px; the outer edges keep the panel gutter. */
+  #index-groups th:not(:first-child), #index-groups td:not(:first-child) { padding-left: 6px; }
+  #index-groups th:not(:last-child), #index-groups td:not(:last-child) { padding-right: 6px; }
   .tab-btn { padding: 8px 12px; font-size: var(--text-xs); letter-spacing: 0.03em; }
   .panel-title { font-size: var(--display-xs); }
   .section-desc, .kpi-intro { font-size: var(--text-md); }

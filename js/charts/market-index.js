@@ -13,7 +13,12 @@ import { sealedIndexGroups, typeLabel } from '../../metrics.js';
 import { registerRangeTarget, timePoints, timeTooltipTitle, timeXScale } from './time-axis.js';
 
 let chart = null;
-let startMs = null;   // the index's first date: its range windows stop here
+let startMs = null;   // the index's first and last level: its range windows stay
+let endMs = null;     // between them, also when the newest snapshots have no level
+
+// A group whose last level is further behind the whole index than this is left
+// out: an old change would sit beside current ones for months.
+const GROUP_MAX_LAG_MS = 14 * 86400000;
 
 export const getMarketIndexChart = () => chart;
 
@@ -34,6 +39,7 @@ export function renderMarketIndex() {
   const { all, types, eras } = sealedIndexGroups(analysisProducts(), state.historicalData, state.histDates);
   if (chart) { chart.destroy(); chart = null; }
   startMs = all ? Date.parse(all.start) : null;
+  endMs = all ? Date.parse(all.asOf) : null;
   // No index before August 2026 (the offline workbook, the sample data): the
   // section goes, heading included. The data-source banner says why.
   document.getElementById('market-index').hidden = !all;
@@ -51,8 +57,9 @@ export function renderMarketIndex() {
 }
 
 // Changes only, never levels: each group is 100 on its own start date. A group
-// whose last level is from another day says so.
-function renderGroups(groups, asOf) {
+// whose last level is from another day says so, or is left out if it is too old.
+function renderGroups(allGroups, asOf) {
+  const groups = allGroups.filter(g => Date.parse(asOf) - Date.parse(g.index.asOf) <= GROUP_MAX_LAG_MS);
   document.getElementById('index-groups-btn').hidden = !groups.length;
   if (!groups.length) setGroupsOpen(false);
   document.getElementById('index-groups-tbody').innerHTML = groups.map(({ name, index }) => `
@@ -110,7 +117,7 @@ function setGroupsOpen(open) {
 
 // Wired once at start-up (app.js).
 export function wireMarketIndex() {
-  registerRangeTarget('index', { charts: () => [chart], first: () => startMs });
+  registerRangeTarget('index', { charts: () => [chart], first: () => startMs, last: () => endMs });
   const btn = document.getElementById('index-groups-btn');
   btn.addEventListener('click', () => setGroupsOpen(btn.getAttribute('aria-expanded') !== 'true'));
 }

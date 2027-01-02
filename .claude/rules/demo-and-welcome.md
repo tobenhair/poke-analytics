@@ -80,6 +80,8 @@ explanation exists in two places:
   *How the numbers work*: the fair price and the sealed index) and `#glossary-modal` (every term) are opened by
   **class**, not id — `.method-open` / `.glossary-open` — precisely so a third
   caller costs nothing and no surface can define SV/Booster its own way.
+  An opener about one section names it in `data-focus` (the index's *How it's
+  built*); every other one starts at the top.
   `#fair-fit-note` on the board is one of the `.method-open` callers, and the
   page **footer** carries both as an app-wide trust surface (reachable from every
   tab, not just the demo/Welcome). `#method-modal` is the launch **methodology

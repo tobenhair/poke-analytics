@@ -33,7 +33,7 @@ signed-in board does. It says as much rather than showing you one.
 
 *How the numbers work* and *What the numbers mean* open from that page and
 from the Welcome tab — the same two explanations either side of the login.
-Signing in takes you straight to Analysis.
+Signing in takes you to the Welcome tab.
 
 ### When data doesn't load
 

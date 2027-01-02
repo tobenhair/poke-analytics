@@ -415,15 +415,15 @@
     </div>
 
     <div class="modal-section">
-      <h3>How the sealed index is built</h3>
+      <h3 id="method-index" tabindex="-1">How the sealed index is built</h3>
       <p class="method-text">The index shows whether sealed Pokémon prices are going up or down as a whole. It
       starts at <strong>100 on 1 August 2026</strong>, and every product counts the same, so a few expensive
       vintage boxes can't dominate. Each day's move is measured only across products tracked on both days, so a
       new listing doesn't make it jump. Loose packs are left out.</p>
       <p class="method-text">If a price is missing, the last one is carried for up to 14 days of data. A price that
-      moves by more than half again (or falls by a third) in one step waits until the next price agrees. That keeps
-      data errors out, but a big real move shows one price late. New releases are included, so their usual
-      slide after launch counts. Adding a product or correcting its type recalculates the line.</p>
+      rises by more than half, or falls by more than a third, in one step waits until the next price agrees. That
+      keeps data errors out, but it means a big real move shows one price late. New releases are included, so
+      their usual slide after launch counts. Past values can change when products are added or corrected.</p>
       <p class="method-text">It tracks price only and describes the market. It is <strong>not a buy signal</strong>
       for any product.</p>
     </div>
@@ -1138,7 +1138,7 @@
   <section id="market-index" class="fade-in" aria-labelledby="market-index-heading" style="animation-delay:0.04s" hidden>
     <div class="index-head">
       <h2 class="section-eyebrow" id="market-index-heading">Sealed Pokémon index</h2>
-      <p class="index-note">Whole market, not affected by the filters. A market trend, not a buy signal.</p>
+      <p class="index-note">All tracked sealed products. The filters below don't change it.</p>
     </div>
     <div class="panel">
       <div class="index-body">
@@ -1155,11 +1155,11 @@
           </div>
           <div class="index-row">
             <button type="button" class="pill more-filters-btn" id="index-groups-btn" aria-expanded="false" aria-controls="index-groups">By type and era</button>
-            <button type="button" class="text-link method-open" aria-haspopup="dialog">How it's built</button>
+            <button type="button" class="text-link method-open" data-focus="#method-index" aria-haspopup="dialog">How it's built</button>
           </div>
         </div>
       </div>
-      <div class="table-wrap" id="index-groups" tabindex="0" hidden>
+      <div class="table-wrap" id="index-groups" role="region" aria-label="Index changes by type and era" tabindex="0" hidden>
         <table>
           <thead>
             <tr>

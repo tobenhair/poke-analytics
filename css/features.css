@@ -154,6 +154,7 @@
 .index-row .more-filters-btn { padding: 5px 12px; font-size: var(--text-sm); }
 #index-groups { border-top: 1px solid var(--hairline); }
 .index-stale { display: block; font-size: var(--text-xs); color: var(--muted); }
+#method-index { scroll-margin-top: 20px; }
 /* Expand-to-fullscreen affordance — offered at every width (the enlarged view
    is zoomable/pannable, useful on desktop too). margin-left:auto right-aligns
    it after the title/badge/controls. */

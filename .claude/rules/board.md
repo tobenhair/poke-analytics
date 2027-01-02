@@ -251,7 +251,9 @@ the answer, so it must stay short: `tests/a11y.spec.mjs` holds `#overview-deals`
 under 700px on desktop with the index showing (about 691 now, so there is almost
 no room to grow). The changes per type and era sit behind a disclosure, and show
 changes only, because groups can start on different dates. A group whose last
-level is from another day than the whole index shows its own date. With no index
+level is from another day than the whole index shows its own date, and one more
+than 14 days behind is left out: a 5-product group that loses one price gets no
+more levels, so its old change would sit beside current ones for months. With no index
 in the data (the offline workbook, the sample data) the section is hidden,
 heading included. The maths is in `metrics.md`, "Sealed index".
 

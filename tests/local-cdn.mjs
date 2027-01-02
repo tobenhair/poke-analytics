@@ -125,13 +125,15 @@ export async function expandBoard(page) {
 // five Booster Boxes rising 1% a day, five flat ETBs, and a loose pack whose
 // price swings wildly. The pack is not in the index, so each day's move is the
 // geometric mean of five +1% and five 0%: a level of 100 × 1.01^(days / 2).
-// `staleBundles` adds five flat Bundles whose prices stop five days early.
+// `bundleDays` adds five flat Bundles priced on only the first N daily dates.
+// `packOnlyDays` adds N later dates on which only the pack has a price, so the
+// index ends before the newest snapshot.
 export const INDEX_DAYS = 40;
 export const INDEX_LEVEL = 100 * 1.01 ** ((INDEX_DAYS - 1) / 2);
 
-function indexWorkbook({ staleBundles = false } = {}) {
+function indexWorkbook({ bundleDays = 0, packOnlyDays = 0 } = {}) {
   const day = (i) => new Date(Date.UTC(2026, 7, 1 + i)).toISOString().slice(0, 10);
-  const daily = Array.from({ length: INDEX_DAYS }, (_, i) => day(i));
+  const daily = Array.from({ length: INDEX_DAYS + packOnlyDays }, (_, i) => day(i));
   const make = (type, label, year, price) => [1, 2, 3, 4, 5].map((n) => ({
     name: `Fixture ${n} ${label}`, type, release: `${year}-0${n + 3}-01`, setVal: 300 + n * 40, price: price(n),
   }));
@@ -139,11 +141,11 @@ function indexWorkbook({ staleBundles = false } = {}) {
     ...make('BOX', 'Booster Box', 2024, (n) => (i) => (100 + n * 20) * 1.01 ** Math.max(i, 0)),
     ...make('ETB', 'ETB', 2026, (n) => () => 40 + n * 5),
     { name: 'Fixture 1 Booster Pack', type: 'PACK', release: '2024-04-01', setVal: 340, price: (i) => (i % 4 < 2 ? 2 : 90) },
-    ...(staleBundles ? make('BUNDLE', 'Booster Bundle', 2024, (n) => (i) => (i < INDEX_DAYS - 5 ? 30 + n : null)) : []),
+    ...(bundleDays ? make('BUNDLE', 'Booster Bundle', 2024, (n) => (i) => (i < bundleDays ? 30 + n : null)) : []),
   ];
   const rows = ['2026-05-01', '2026-06-01', '2026-07-01', ...daily].flatMap((date, at) =>
     products.map((p) => ({
-      Product: p.name, 'Snapshot Date': date, 'Price (€)': p.price(at - 3), 'Set Value (€)': p.setVal,
+      Product: p.name, 'Snapshot Date': date, 'Price (€)': p.type === 'PACK' || at - 3 < INDEX_DAYS ? p.price(at - 3) : null, 'Set Value (€)': p.setVal,
     })));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(
