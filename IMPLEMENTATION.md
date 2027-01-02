@@ -533,14 +533,18 @@ js/
   core/fx.js            currency rates
   core/palette.js       COLOR, alpha, category colours
   core/overlays.js      openOverlay / closeOverlay / focus trap
+  core/sets.js          setLogoKey (the set a product belongs to), the TCGdex logo map
   charts/time-axis.js   timePoints, timeXScale, range pills
   charts/zoom.js        enlarged view + phone landscape
   charts/compare.js     §03 / §04 comparison views
   charts/scatter.js
   analysis/overview.js  Where to start
-  analysis/board.js     the three lenses, tree, Top-N
-  analysis/filters.js   facets, saved views, the cross-filter selection
-  drill/drill.js        drill-down + what-if
+  analysis/board.js     the lens switch, the Value lens, the shared tree, Top-N
+  analysis/lenses.js    the Relative + Momentum lenses and their bar chart
+  analysis/filters.js   facets, live counts, saved views
+  analysis/selection.js the cross-filter selection
+  drill/drill.js        drill-down
+  drill/scenario.js     the what-if sandbox inside it
   portfolio/            holdings, value chart, balancer, ledger, alerts
   entry/data-entry.js   Data Entry + xlsx export
   data/xlsx.js          parseXlsx
@@ -604,9 +608,21 @@ js/
   and caches stay with their features (moved in Phase 3). `style:diff` is clean on
   all 14 views, and the cold load is unchanged (359 → 362 ms at 36×24), so no
   `modulepreload` was needed.
-- **Phase 3 — features, one module per commit,** in this order: Data Entry,
-  portfolio, cloud, drill-down, analysis — full suite after each.
-- **Phase 4 — `app.js` and cleanup.** The single render list; remove the inline
+- **Phase 3 — features, one module per commit. ✅ Done.** It opened with one
+  extra step: the inline script became `js/app.js` unchanged, because an inline
+  module has no URL — a feature module could never import back the functions
+  it still shared with it. Then Data Entry, portfolio, cloud, drill-down and
+  analysis moved out in that order (the full suite and `style:diff` after each;
+  layout above). Each move was made by a scope-aware tool that refused anything
+  that could change behaviour (a moved declaration reading another module's
+  value while modules load; a `let` assigned across a module boundary). The
+  modules only declare: their event wiring stayed in `app.js`, at the same point
+  in start-up, so nothing changed order. `app.js` is 920 lines (from 5,839).
+  `index.html` now preloads every module (`<link rel="modulepreload">`, kept
+  complete by `repo-invariants.test.mjs`): cold load at 36×24 was main
+  484–548 ms, the split without preloads 486–530, with them 444–489.
+- **Phase 4 — wiring and cleanup.** Each feature gets an `init…()` that takes its
+  event wiring out of `app.js`; the single render list; remove the inline
   `onclick=`s and the "above INIT" rules; rewrite `CLAUDE.md`'s architecture
   notes as a file map; update `README.md` (project layout) and
   `docs/architecture.mmd`/`.svg`.

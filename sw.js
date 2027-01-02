@@ -19,7 +19,7 @@
 // Bump CACHE when the precached shell list changes so `activate` drops the old
 // one. Kept dependency-free and framework-free, like the rest of the app.
 
-const CACHE = 'sta-shell-v3';
+const CACHE = 'sta-shell-v4';
 
 // The minimum to paint the app offline on the very first offline load. The CDN
 // libs are added lazily (cache-first) on the first online visit rather than
@@ -28,6 +28,35 @@ const SHELL = [
   './',
   './index.html',
   './metrics.js',
+  './js/app.js',
+  './js/entry/data-entry.js',
+  './js/portfolio/holdings.js',
+  './js/portfolio/value-chart.js',
+  './js/portfolio/balancer.js',
+  './js/portfolio/ledger.js',
+  './js/portfolio/alerts.js',
+  './js/cloud/client.js',
+  './js/cloud/beacons.js',
+  './js/cloud/auth.js',
+  './js/cloud/news.js',
+  './js/cloud/load.js',
+  './js/cloud/save.js',
+  './js/cloud/backup.js',
+  './js/cloud/demo.js',
+  './js/core/sets.js',
+  './js/drill/drill.js',
+  './js/drill/scenario.js',
+  './js/data/xlsx.js',
+  './js/analysis/filters.js',
+  './js/analysis/selection.js',
+  './js/analysis/overview.js',
+  './js/analysis/board.js',
+  './js/analysis/lenses.js',
+  './js/charts/compare.js',
+  './js/charts/scatter.js',
+  './js/charts/zoom.js',
+  './js/ui/tabs.js',
+  './js/ui/explainers.js',
   './js/core/state.js',
   './js/core/sample-data.js',
   './js/core/format.js',

@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A single-page dashboard for tracking Pokémon TCG **sealed-product** (Booster Box / Elite Trainer Box / Booster Bundle) prices and deciding when to buy. The app is `index.html` (markup plus the main application script, inline), its stylesheet in `css/` (seven files, `<link>`ed in cascade order), the shared core in `js/` (native ES modules — IMPLEMENTATION.md item 17 is moving the features there next) plus `metrics.js`, the pure analytical core it imports. There is **no build step, no framework, and no bundler**; a Node-based dev-only test harness (unit + validator + Playwright) guards it in CI.
+A single-page dashboard for tracking Pokémon TCG **sealed-product** (Booster Box / Elite Trainer Box / Booster Bundle) prices and deciding when to buy. The app is `index.html` (the markup), its stylesheet in `css/` (seven files, `<link>`ed in cascade order), its script in `js/` (native ES modules, entry `js/app.js`) plus `metrics.js`, the pure analytical core it imports. There is **no build step, no framework, and no bundler**; a Node-based dev-only test harness (unit + validator + Playwright) guards it in CI.
 
 Repo contents:
-- `index.html` — the markup and the application script (~8,200 lines).
-- `js/` — native ES modules split out of the inline script (no build step). `js/core/state.js` holds **all mutable app state in one exported `state` object** — modules can't share a reassignable `let`, so code reads and writes `state.activeType`, `state.holdings`, … (chart instances, timers and caches stay private to their own code); `js/core/sample-data.js` is the hardcoded fallback dataset; `js/core/format.js` (`fmt`, `money`, `symFmt`, `escHtml`, `safeUrl`, `typeBadge`), `js/core/fx.js` (rates + `fetchFxRates(reportError)`), `js/core/palette.js` (`COLOR`, `alpha`, category colours, `COMPARE_PALETTE`/`COMPARE_CAP`), `js/core/overlays.js` (`openOverlay`/`closeOverlay`, `registerOverlayCloser`) and `js/charts/time-axis.js` (`timePoints`/`timeXScale`, the range pills via `initRangePills()` + `registerRangeTarget()`). `core/` imports nothing from the features; a feature hooks in by registering (`registerOverlayCloser`, `registerRangeTarget`). Each file is in `sw.js`'s `SHELL` too.
+- `index.html` — the markup, plus a few small classic scripts that must run before the modules (the Supabase config, the early error buffer, the boot splash) and the reveal-on-scroll and service-worker scripts.
+- `js/` — the application, as native ES modules (no build step). **`js/app.js` is the entry** (`<script type="module" src="js/app.js">`): start-up — `applyNewData()`, the age fit, the data source, the event wiring, `INIT`, `tryAutoLoad()` and `boot()`. **Every other module only declares** — nothing runs when it loads — so a module may import from `app.js` and `app.js` from it (the cycle is harmless: function declarations are usable as soon as the graph links, and no module calls anything while loading). Features: `analysis/` (`filters`, `selection`, `overview` + the Welcome KPI strip, `board` — the lens switch, Value lens, shared tree and Top-N — and `lenses`, Relative/Momentum), `charts/` (`time-axis`, `compare` §03/§04, `scatter` §02, `zoom`), `drill/` (`drill`, `scenario` — the what-if), `portfolio/` (`holdings`, `value-chart`, `balancer`, `ledger`, `alerts`), `entry/data-entry.js` (+ the xlsx export), `data/xlsx.js` (`parseXlsx`), `cloud/` (`client` — the config gate, SDK loader, paginated reads — `beacons`, `auth`, `news`, `load`, `save`, `backup`, `demo`) and `ui/` (`tabs`, `explainers`). **Adding a module:** list it in `sw.js`'s `SHELL` and add a `<link rel="modulepreload">` for it in `index.html` (`repo-invariants.test.mjs` fails on either gap; the preloads let the browser fetch the whole graph in parallel instead of one import level at a time). A module-level `let` can only be assigned inside its own module — another module that must change it does so through a function, or the value belongs in `state`. Shared core: `js/core/state.js` holds **all mutable app state in one exported `state` object** — modules can't share a reassignable `let`, so code reads and writes `state.activeType`, `state.holdings`, … (chart instances, timers and caches stay private to their own code); `js/core/sample-data.js` is the hardcoded fallback dataset; `js/core/format.js` (`fmt`, `money`, `symFmt`, `escHtml`, `safeUrl`, `typeBadge`), `js/core/fx.js` (rates + `fetchFxRates(reportError)`), `js/core/palette.js` (`COLOR`, `alpha`, category colours, `COMPARE_PALETTE`/`COMPARE_CAP`), `js/core/overlays.js` (`openOverlay`/`closeOverlay`, `registerOverlayCloser`) and `js/charts/time-axis.js` (`timePoints`/`timeXScale`, the range pills via `initRangePills()` + `registerRangeTarget()`). `core/` imports nothing from the features; a feature hooks in by registering (`registerOverlayCloser`, `registerRangeTarget`). Each file is in `sw.js`'s `SHELL` too.
 - `css/` — the stylesheet, split out of `index.html` **in its original order**: `tokens` (the one `:root`) → `base` → `components` → `features` → `responsive` → `pages` → `font-roles`. **The `<link>` order in `<head>` is the cascade order — don't reorder**; `pages.css` sits after `responsive.css` only because it did in the single stylesheet, and `font-roles.css` must stay last. Every file is in `sw.js`'s precached `SHELL` (bump `CACHE` when the list changes).
 - `metrics.js` — the scoring/derivation math as pure functions (unit-tested).
 - `pokemon_data.xlsx` — the tracked data workbook (auto-loaded at runtime).
@@ -680,8 +680,8 @@ set** (age weight < 1) is flagged ⚠ with its `age weight → score` inline
 (`.pick-flag` + the `.is-new` accent rule) wherever a *buy* lens ranks it — under
 **Safe** it appears only if its *penalised* score still earns a top-`START_COUNT`
 spot, which is exactly what the age penalty is for; under **Deal/Value** it
-surfaces the raw-signal leaders it naturally tops. Both `renderOverview` and
-`startCard` live above the `INIT` block (temporal-dead-zone rule).
+surfaces the raw-signal leaders it naturally tops. Both live in
+`js/analysis/overview.js`.
 
 Its one honesty rule survives: **when `fairPriceTrusted()` is false the Deal lens
 must not rank by the fair price** — it falls back to Safe and says so in the lead.
@@ -961,11 +961,11 @@ Analysis and Portfolio tabs a toggle, plus one global control
   would hide it. Relatedly, `.rv:focus-within` reveals a section instantly:
   Tab scrolls a below-the-fold control into view but the IntersectionObserver
   fires a frame later, so focus could otherwise land on something mid-fade.
-- **The block must stay above the `INIT` block.** INIT runs inline at module
-  evaluation and calls `initSectionDescriptions()`; module-level `const`s
-  declared below INIT are in the temporal dead zone at that point, and the throw
-  takes the rest of INIT's wiring with it. The smoke test catches this — it
-  showed up as the drill-down not opening.
+- **It lives in `js/ui/explainers.js`**, which only declares. The old rule that
+  the block had to sit above `INIT` (whose call would otherwise hit its `const`s
+  in the temporal dead zone — it showed up as the drill-down not opening) is
+  gone with the move; it still applies to any `const` written in `js/app.js`
+  itself below `INIT`.
 
 A separate script near the end of `<body>` drives **reveal-on-scroll animations** via IntersectionObserver (`.rv` → `.rv-in`), replayed when a tab becomes active. It is a progressive enhancement — if IntersectionObserver is unavailable, nothing is hidden.
 
@@ -1017,7 +1017,7 @@ Each document has one audience — update the ones your change touches:
 
 ## Editing invariants
 
-Markup and logic share one file (styles live in `css/`), and the JS builds DOM from string templates, so:
+The markup is `index.html` and the JS (in `js/`) builds DOM from string templates against its ids and classes, so:
 
 - **Preserve element IDs and JS-referenced class names** (e.g. `product-tbody`, `overview-deals`, `start-lens`, `relval-tbody`, `momentum-tbody`, the `#*-chart` canvases, `.entry-input`, `.url-cell`, `.type-BOX/ETB/BUNDLE/COLLECTION/PACK`, `.pill`, `.tab-btn`/`.tab-pane`). Renaming them silently breaks rendering.
 - **Preserve the CSS variable names** in `:root` (`css/tokens.css`; `--bg`, `--accent`, `--muted`, …) — inline styles throughout the markup reference them.
