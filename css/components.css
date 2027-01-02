@@ -225,7 +225,7 @@
 
 
 /* ── Stacked, single-column analysis sections ── */
-#tab-analysis > .panel { margin-bottom: var(--section-gap); }
+#tab-analysis > .panel, #market-index { margin-bottom: var(--section-gap); }
 #tab-analysis > .panel:last-of-type { margin-bottom: 0; }
 /* Portfolio sections had no inter-section rule at all — its panels sat almost
    flush against the next eyebrow. Same rhythm as Analysis now. */

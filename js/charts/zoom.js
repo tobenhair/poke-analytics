@@ -5,6 +5,7 @@
 
 import { boardLensChart } from '../analysis/lenses.js';
 import { cmpHist, cmpSvb } from './compare.js';
+import { getMarketIndexChart } from './market-index.js';
 import { scatterChart } from './scatter.js';
 import { rangeBounds, registerRangeTarget, syncRangePills } from './time-axis.js';
 import { closeOverlay, openOverlay, registerOverlayCloser } from '../core/overlays.js';
@@ -29,6 +30,7 @@ let zoomKey = null;
 // Every chart on the page has an entry — a chart too small to read on a phone
 // is what the enlarged view is for.
 const ZOOM_SOURCES = {
+  index:      { chart: () => getMarketIndexChart(), title: () => 'Sealed Pokémon index', range: 'index' },
   scatter:    { chart: () => scatterChart,      title: () => 'Age vs Set Value / Booster' },
   hist:       { chart: () => cmpHist.getChart(), title: () => 'Price History', range: 'hist' },
   svb:        { chart: () => cmpSvb.getChart(),  title: () => 'Set Value / Booster — Trend Over Time', range: 'svb' },
@@ -133,7 +135,7 @@ export function rebuildZoomChart() {
     if (src.axes) delete scales[id].display;
   }
   if (src.range && scales.x) {
-    const b = rangeBounds(state.chartRange.zoom);
+    const b = rangeBounds(state.chartRange.zoom, src.range);
     scales.x.min = b.min; scales.x.max = b.max;
   }
   const options = {

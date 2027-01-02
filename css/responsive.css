@@ -7,6 +7,10 @@
   .kpi-row { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 900px) {
+  /* The index stacks: figures, chart, controls. */
+  .index-body { grid-template-columns: minmax(0, 1fr); }
+  .index-chart-wrap { height: 96px; }
+  .index-row { justify-content: space-between; }
   .entry-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {

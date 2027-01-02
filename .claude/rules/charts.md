@@ -38,20 +38,29 @@ paths:
   relies on **`histDates` being chronological** (see `cloud.md`).
 - **Every time-series chart carries 7D · 30D · 6M · 1Y · All range pills.**
   A `.range-pills[data-range=<key>]` container (filled by `initRangePills()` at
-  start-up; one delegated click listener) sits above each: §03 (`hist`), §04
-  (`svb`), the Portfolio value chart (`portfolio`), one group in the drill-down
+  start-up; one delegated click listener) sits with each: the sealed index
+  (`index`), §03 (`hist`), §04 (`svb`), the Portfolio value chart (`portfolio`), one group in the drill-down
   driving **both** its charts (`drill`), and the enlarged view (`zoom`). The
   window is session state in `chartRange[key]` (days, 0 = All) and is applied as
   the x-axis `min`/`max` by `timeXScale(ticksStyle, rangeKey)` — the data is
   untouched, and Chart.js sizes the y-axis from only the points inside the x
   bounds, so a short window rescales. `rangeBounds()` anchors on the latest
   snapshot and clamps to the first, so a range longer than the history equals
-  All. A pill click updates the live chart in place (`setChartRange()` →
+  All. **A chart that starts later than the history registers its own first
+  date**: `registerRangeTarget(key, { charts, first: () => ms })`. Without it the
+  sealed index's 6M and 1Y would open on empty months before August 2026. The key
+  therefore goes along to `rangeBounds(days, key)` everywhere, and the enlarged
+  view passes its *source's* key. A pill click updates the live chart in place (`setChartRange()` →
   `RANGE_TARGETS`); re-renders read the state. The enlarged view opens at the
   source's window (`ZOOM_SOURCES[k].range`) and a range change there
   **rebuilds** the clone (`rebuildZoomChart()`) rather than tweaking options —
   the zoom plugin pins its `'original'` limits on first use. A new time-series
   chart should pass a range key to `timeXScale` and add a container.
+- **The sealed index chart is short on purpose** (`js/charts/market-index.js`,
+  80px on desktop, 96px when stacked), so Where to start stays near the top. Its
+  date labels are flat, because slanted ones would take half the height. It drops
+  the dates with no level, so the axis starts at the index's first day. It is in
+  `renderAll()` only: neither the filters nor the currency can change it.
 - **On a phone the Portfolio value chart drops its axes (Collectr pattern) but
   stays inside its card — drill-down charts keep their axes.** Below 680px only
   the **Portfolio value chart** loses its axis labels: it's the hero "what's my
@@ -89,7 +98,7 @@ paths:
 - **Every chart expands to a full-screen, zoomable dialog.** Charts are hard to
   read inline (worst on a phone), so **every** Chart.js chart carries a
   `.chart-expand-btn` (the `#i-expand` sprite), offered at every width — the
-  §02 scatter, §03/§04 comparison charts, the board-lens bar chart, the Portfolio
+  sealed index, the §02 scatter, §03/§04 comparison charts, the board-lens bar chart, the Portfolio
   value chart (hidden while there is no chart) and both drill-down charts (in a
   `.modal-section-head` beside the heading). A new chart adds a button and a
   `ZOOM_SOURCES` entry. `openChartZoom(key)` (`ZOOM_SOURCES` maps each key → a

@@ -18,7 +18,7 @@
 
 import { test, expect } from '@playwright/test';
 // forceStaticMode lives in local-cdn.mjs so the a11y spec can share it.
-import { routeLocalLibs, forceStaticMode, expandBoard } from './local-cdn.mjs';
+import { routeLocalLibs, forceStaticMode, expandBoard, routeIndexWorkbook, INDEX_LEVEL } from './local-cdn.mjs';
 
 test('page loads and renders all tabs without runtime errors', async ({ page }) => {
   const pageErrors = [];
@@ -105,6 +105,11 @@ test('page loads and renders all tabs without runtime errors', async ({ page }) 
   expect(scatterBox, 'age-vs-value scatter should be rendered').not.toBeNull();
   expect(scatterBox.width).toBeGreaterThan(0);
   expect(scatterBox.height).toBeGreaterThan(0);
+
+  // The workbook ends before August 2026, so there is no sealed index: the whole
+  // section is gone, heading included.
+  await expect(page.locator('#market-index')).toBeHidden();
+  expect(await page.evaluate(() => !!window.Chart.getChart('index-chart'))).toBe(false);
 
   // ── Data Entry ──
   await page.locator('.tab-btn[data-tab="entry"]').click();
@@ -251,6 +256,94 @@ test('time-range pills window every time-series chart (inline and enlarged)', as
   await page.keyboard.press('Escape');
   // The inline chart kept its own window.
   expect((await read()).min).toBe(d30.min);
+});
+
+// ── The sealed index ──
+const INDEX_START = Date.parse('2026-08-01');
+
+// Opens Analysis on the fixture workbook that has an index (tests/local-cdn.mjs).
+async function openIndex(page, opts) {
+  const pageErrors = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await routeLocalLibs(page);
+  await forceStaticMode(page);
+  await routeIndexWorkbook(page, opts);
+  await page.goto('/');
+  await page.locator('.tab-btn[data-tab="analysis"]').click();
+  await expect(page.locator('#market-index')).toBeVisible();
+  await settleFx(page);
+  return pageErrors;
+}
+const readIndex = (page, canvas = 'index-chart') => page.evaluate((id) => {
+  const c = window.Chart.getChart(id);
+  return c && { points: c.data.datasets[0].data.map((p) => ({ x: p.x, y: p.y })), min: c.scales.x.min, max: c.scales.x.max };
+}, canvas);
+
+test('the sealed index starts at 100 on 1 August 2026 and its ranges start there too', async ({ page }) => {
+  const pageErrors = await openIndex(page);
+
+  // The fixture has earlier dates and a wildly priced loose pack; neither may
+  // show up. INDEX_LEVEL is worked out by hand from the boxes and ETBs alone.
+  const all = await readIndex(page);
+  expect(all.points[0]).toEqual({ x: INDEX_START, y: 100 });
+  expect(all.points.at(-1).y).toBeCloseTo(INDEX_LEVEL, 6);
+  await expect(page.locator('#index-level')).toHaveText(INDEX_LEVEL.toFixed(1).replace('.', ','));
+  await expect(page.locator('#index-base')).toHaveText('100 = 1 Aug 2026');
+  await expect(page.locator('#index-asof')).toHaveText('As of 9 Sep 2026 · 10 products');
+  // 1.01^(1/2), 1.01^(7/2) and 1.01^(30/2), as percentages.
+  await expect(page.locator('#index-changes')).toHaveText('1d +0,5% · 7d +3,5% · 30d +16,1%');
+
+  // Without its own first date, 1Y would open on the empty months before August.
+  const pills = page.locator('.range-pills[data-range="index"] .pill');
+  expect(all.min).toBe(INDEX_START);
+  await pills.filter({ hasText: '1Y' }).click();
+  expect((await readIndex(page)).min).toBe(INDEX_START);
+  await pills.filter({ hasText: '30D' }).click();
+  expect((await readIndex(page)).min).toBe(all.max - 30 * 86400000);
+
+  // The enlarged copy opens at the inline window and clamps the same way.
+  await page.locator('.chart-expand-btn[data-chart="index"]').click();
+  const zoomPills = page.locator('.range-pills[data-range="zoom"] .pill');
+  await expect(page.locator('#chart-zoom-title')).toHaveText('Sealed Pokémon index');
+  await expect.poll(async () => (await readIndex(page, 'chart-zoom-canvas'))?.min).toBe(all.max - 30 * 86400000);
+  for (const range of ['1Y', 'All']) {
+    await zoomPills.filter({ hasText: range }).click();
+    await expect.poll(async () => (await readIndex(page, 'chart-zoom-canvas'))?.min).toBe(INDEX_START);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#chart-zoom-modal')).not.toHaveClass(/open/);
+  expect(pageErrors).toEqual([]);
+});
+
+test('the sealed index ignores the filters and the currency, and lists its groups on demand', async ({ page }) => {
+  const pageErrors = await openIndex(page);
+  const figures = () => page.locator('#market-index .index-body').innerText();
+  const before = { text: await figures(), points: (await readIndex(page)).points };
+
+  await page.locator('#type-filters .pill[data-type="ETB"]').click();
+  await expect(page.locator('#board-badge')).toContainText('5');
+  await page.locator('#display-currency').selectOption('USD');
+  expect({ text: await figures(), points: (await readIndex(page)).points }).toEqual(before);
+
+  const btn = page.locator('#index-groups-btn');
+  await expect(page.locator('#index-groups')).toBeHidden();
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-expanded', 'true');
+  const rows = page.locator('#index-groups-tbody tr');
+  await expect(rows.locator('td:first-child')).toHaveText(['Booster Box', 'Elite Trainer', 'Mega Evolution', 'Scarlet & Violet']);
+  await expect(rows.first().locator('.num')).toHaveText(['+1,0%', '+7,2%', '+34,8%']);
+  await expect(page.locator('.index-stale')).toHaveCount(0);
+  await btn.click();
+  await expect(page.locator('#index-groups')).toBeHidden();
+  expect(pageErrors).toEqual([]);
+});
+
+test('an index group whose prices stopped earlier says which day its changes are from', async ({ page }) => {
+  await openIndex(page, { staleBundles: true });
+  await page.locator('#index-groups-btn').click();
+  await expect(page.locator('.index-stale')).toHaveCount(1);
+  await expect(page.locator('#index-groups-tbody tr', { hasText: 'Bundle' })).toContainText('as of 4 Sep 2026');
 });
 
 test('time-series line charts are continuous — no default point markers', async ({ page }) => {

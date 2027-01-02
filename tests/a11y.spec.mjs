@@ -31,7 +31,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { routeLocalLibs, forceStaticMode, expandBoard } from './local-cdn.mjs';
+import { routeLocalLibs, forceStaticMode, expandBoard, routeIndexWorkbook } from './local-cdn.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fakeSdk = readFileSync(join(here, 'fake-supabase-sdk.js'), 'utf8');
@@ -292,7 +292,7 @@ test('the board gives a phone the answer: column priority, a frozen name, a hint
   await bootStatic(page);
   await openTab(page, 'analysis');
 
-  const board = page.locator('#tab-analysis .table-wrap').first();
+  const board = page.locator('#board-view-value');
 
   // The board opens on the flat Top-N leaderboard (product rows, detail columns
   // dropped) plus a "show all" footer. Even this default must not force a
@@ -502,6 +502,37 @@ test('the Analysis tab opens on the answer, not on the dataset', async ({ page }
   } else {
     await expect(page.locator('#overview-deals .overview-empty')).toBeVisible();
   }
+});
+
+test('the sealed index keeps the Analysis tab accessible and the answer near the top', async ({ page }) => {
+  // The repo workbook has no index, so the sweeps above never see it.
+  await routeIndexWorkbook(page);
+  const pageErrors = await bootStatic(page);
+  await openTab(page, 'analysis');
+  await expect(page.locator('#market-index')).toBeVisible();
+
+  // Same bound as without the index: it must not push the shortlist down.
+  // Polled: the reveal animation holds each section up to 22px low at first.
+  await expect.poll(() => page.locator('#overview-deals').evaluate(
+    (el) => el.getBoundingClientRect().top + window.scrollY),
+  { message: 'the overview should stay above the fold under the index' }).toBeLessThan(700);
+
+  await page.locator('#index-groups-btn').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#index-groups')).toBeVisible();
+  expect(await blockingViolations(page), 'axe on #tab-analysis with the index').toEqual([]);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const size = await page.evaluate(() => {
+      const wrap = document.getElementById('index-groups');
+      return { doc: document.documentElement.scrollWidth, body: document.body.scrollWidth,
+               table: wrap.scrollWidth - wrap.clientWidth };
+    });
+    expect(Math.max(size.doc, size.body), `page width at ${width}px`).toBeLessThanOrEqual(width);
+    if (width === 390) expect(size.table, 'the group table fits a phone').toBeLessThanOrEqual(0);
+  }
+  expect(pageErrors).toEqual([]);
 });
 
 test('the signed-in surface (portfolio + demo page) has no serious or critical violations', async ({ page }) => {

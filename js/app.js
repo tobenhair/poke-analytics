@@ -35,6 +35,7 @@ import { computeMomentum, wireLenses } from './analysis/lenses.js';
 import { renderOverview, updateKPIs, wireOverview } from './analysis/overview.js';
 import { pruneSelection, renderSelectionBar, wireSelection } from './analysis/selection.js';
 import { cmpHist, cmpSvb, rebuildSvbDivisor } from './charts/compare.js';
+import { renderMarketIndex, wireMarketIndex } from './charts/market-index.js';
 import { renderScatterChart } from './charts/scatter.js';
 import { wireChartZoom } from './charts/zoom.js';
 import { parseXlsx } from './data/xlsx.js';
@@ -216,6 +217,7 @@ function renderAll() {
   updateKPIs();
   // Count sealed products only — loose packs are reference data, not ranked.
   document.getElementById('kpi-total').textContent = analysisProducts().length;
+  renderMarketIndex();         // whole market: not in the filter / currency re-renders
   renderOverview();
   applyBoardLens();            // the active board lens (the lens persists across reloads)
   cmpHist.refresh();
@@ -335,6 +337,7 @@ Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
 wireOverlays();        // Escape, the focus trap and the backdrop click, for every dialog
 wireTabs();
 wireInfoDialogs();
+wireMarketIndex();
 wireFilters();
 wireOverview();
 wireBoard();

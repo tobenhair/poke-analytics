@@ -68,8 +68,8 @@ explanation exists in two places:
   `.kpi-row` (Products Tracked · Top Score age-weighted · Best Value/Booster ·
   Newest Release) is a *dataset teaser*, not the answer — two of its tiles just
   restate the Where-to-start Safe/Value #1 — so it sits under the Welcome hero
-  behind an **"At a glance"** `.section-eyebrow`, and Analysis opens straight on
-  the Where-to-start shortlist with no KPI row above it. `updateKPIs()` fills the
+  behind an **"At a glance"** `.section-eyebrow`, and Analysis has no KPI row above
+  the Where-to-start shortlist, only the short sealed index. `updateKPIs()` fills the
   tiles **by id** (location-independent), so the move needed no wiring change;
   `kpi-total` is set separately from `analysisProducts().length`. The strip's
   `.kpi-intro` points at the shared **What the numbers mean** glossary (the
@@ -77,7 +77,7 @@ explanation exists in two places:
   keep it that way (shared-explanation rule). Don't restore a KPI row above the
   Analysis answer.
 - **The explanations are shared dialogs.** `#method-modal` (the methodology —
-  *how the numbers work*) and `#glossary-modal` (every term) are opened by
+  *How the numbers work*: the fair price and the sealed index) and `#glossary-modal` (every term) are opened by
   **class**, not id — `.method-open` / `.glossary-open` — precisely so a third
   caller costs nothing and no surface can define SV/Booster its own way.
   `#fair-fit-note` on the board is one of the `.method-open` callers, and the
@@ -114,6 +114,9 @@ future change wants real fair prices there, the honest route is a
 SECURITY&nbsp;DEFINER function returning only the fit coefficients
 (`regr_slope`/`regr_intercept`/`regr_r2` over all products), not a client-side
 fit on the visible rows.
+
+**Nor does it show the sealed index.** Three releases aren't the market, so an
+index over them would be a different number under the same name.
 
 Two smaller things worth not re-learning: the demo's set tables carry
 `tabindex="0"` on their `.table-wrap` (nothing inside is focusable, so without

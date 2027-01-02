@@ -25,7 +25,7 @@ Start-up, in `js/app.js`'s `INIT` block, is two steps: **wire every control once
 | `metrics.js` | The scoring and derivation math, pure and unit-tested. |
 | `js/core/` | Shared, feature-free: `state.js` (all mutable state), `sample-data.js` (the fallback dataset), `format.js` (`fmt`, `money`, `symFmt`, `escHtml`, `safeUrl`, `typeBadge`), `fx.js` (rates, `fetchFxRates(reportError)`), `palette.js` (`COLOR`, `alpha`, category colours, `COMPARE_PALETTE`/`COMPARE_CAP`), `overlays.js` (`openOverlay`/`closeOverlay`, `registerOverlayCloser`, and `wireOverlays()` — Escape, the focus trap and the backdrop click for every dialog), `sets.js` (`setLogoKey()`, the TCGdex logos). |
 | `js/analysis/` | `filters.js` (scope facets, live counts, saved views, the age threshold), `selection.js` (the cross-filter selection), `overview.js` (Where to start + the Welcome KPI strip), `board.js` (the lens switch, the Value lens, the shared tree and Top-N), `lenses.js` (Relative + Momentum and their bar chart). |
-| `js/charts/` | `time-axis.js` (the time x-axis and the range pills: `initRangePills()`, `registerRangeTarget()`), `compare.js` (§03/§04, `createCompareView()`), `scatter.js` (§02), `zoom.js` (the enlarged chart). |
+| `js/charts/` | `time-axis.js` (the time x-axis and the range pills: `initRangePills()`, `registerRangeTarget()`), `compare.js` (§03/§04, `createCompareView()`), `market-index.js` (the sealed index at the top of Analysis), `scatter.js` (§02), `zoom.js` (the enlarged chart). |
 | `js/drill/` | `drill.js` (the drill-down), `scenario.js` (its what-if). |
 | `js/portfolio/` | `holdings.js`, `value-chart.js`, `balancer.js`, `ledger.js`, `alerts.js`. |
 | `js/entry/data-entry.js` | Data Entry and the xlsx export. |
@@ -102,7 +102,7 @@ The detail for each area lives in a path-scoped rule file. Claude Code loads one
 |---|---|
 | `metrics` | formulas, booster counts, momentum flags, fair price and its limits, data maturity |
 | `ui-architecture` | tabs, state and render pattern, type/era scope, cross-filter selection, loose packs |
-| `board` | the board tree, facets, three lenses, phone columns, Where to start |
+| `board` | the board tree, facets, three lenses, phone columns, the sealed index's place, Where to start |
 | `charts` | time axis, range pills, line style, the enlarged view |
 | `drill-down` | open order, set identity and logos, What-If, 30-day average |
 | `portfolio` | holdings, sales, ledger, concentration, alerts, display currency |
