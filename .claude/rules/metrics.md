@@ -73,3 +73,37 @@ fair price (unlike the weak-fit path, which does neutralise the verdict) — the
 call on how much risk a young product carries is the buyer's, so we give the true
 data and let them make it. A directional maturity haircut on the fair price was
 considered and explicitly deferred for that reason.
+
+## Sealed index
+
+`sealedIndex(products, historicalData, histDates, opts)` answers "is sealed
+Pokémon up or down?" with one price index, 100 on `INDEX.BASE` (2026-08-01, the
+first day of daily ingestion). `sealedIndexGroups()` runs the same function per
+product type and per era. Pass `analysisProducts()`: the function does not remove
+loose packs itself, it only never makes PACK a type.
+
+- **Every product counts the same, and moves are averaged geometrically.** Equal
+  weight stops a few vintage boxes from dominating. An arithmetic mean would
+  drift upward on noise: +20% then back is not a gain.
+- **It is chain-linked.** Each date's move covers only products in the basket, so
+  a listing that joins or leaves doesn't move the level.
+- **A move beyond ×1.5 or ÷1.5 waits for the next price to agree.** The data has
+  had a false −91% day. A real jump counts in full one price late; an artefact
+  never counts. History is never revised for it.
+- **A new product joins once two prices in a row agree**, so a bad first price
+  can't enter. A real jump between its first two prices is therefore not counted.
+- **A missing price is carried for up to 14 index dates**, as a zero move. After
+  that the product drops out, and returns like a new one, without a jump.
+- **A date with too few prices has no level (`null`).** It needs `MIN_PRODUCTS`
+  prices and at least half the basket, so a partial ingestion can't set the level.
+  Below `MIN_PRODUCTS`, nothing changes that date. Below half the basket, missing
+  products still count the miss; otherwise a basket that lost most of its
+  products for good would never recover.
+- **The 1d / 7d / 30d changes use `pctChangeOverDays()`** on the non-null levels
+  and run up to `asOf`, which can be older than the last snapshot date.
+- **A group can start later than the whole index**, and is 100 on its own `start`.
+  Two levels are comparable only when their `start` is the same.
+
+It tracks price only, not Set Value, and has no liquidity filter. It is a ratio,
+so the display currency doesn't affect it. It describes the market and is not a
+buy signal for any product.

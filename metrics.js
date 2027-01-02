@@ -707,6 +707,119 @@ export function groupStats(products) {
   };
 }
 
+// ── The sealed index: is the market up or down? ──
+// One chain-linked, equal-weighted PRICE index, 100 on INDEX.BASE. Each date's
+// move is the geometric mean of the basket's price relatives, so a listing that
+// joins or leaves doesn't move the level, and a price that bounces +x/−x nets to
+// zero (an arithmetic mean would drift upward on noise alone).
+// The rules and their reasons: .claude/rules/metrics.md, "Sealed index".
+export const INDEX = {
+  BASE: '2026-08-01',  // first day of daily ingestion
+  MIN_PRODUCTS: 5,     // fewer priced products than this → no level that date
+  MAX_MISSED: 14,      // index dates a missing price is carried before it drops out
+  CONFIRM_RATIO: 1.5,  // a move beyond ×1.5 or ÷1.5 waits for the next price to agree
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+
+// The caller passes the pool (sealed products only: analysisProducts()). Returns
+// null with fewer than two levels, otherwise
+//   values      (number|null)[] aligned to histDates, unrounded; null before the
+//               start and on dates with too few prices
+//   start/asOf  the ISO dates of the first and the last level
+//   level       the level at asOf
+//   count       products in the basket at asOf (a confirmed price, maybe carried)
+//   change1d/change7d/change30d  % up to asOf, by pctChangeOverDays(); null when
+//               no level sits near the start of that window
+// A level depends only on prices up to its own date, so later data never revises it.
+export function sealedIndex(products, historicalData, histDates, opts = {}) {
+  const { base = INDEX.BASE, minProducts = INDEX.MIN_PRODUCTS,
+          maxMissed = INDEX.MAX_MISSED, confirmRatio = INDEX.CONFIRM_RATIO } = opts;
+  const dates = histDates || [];
+  // ref: the last accepted price (null = not in the basket). pending: a price
+  // still waiting for a second one to agree. missed: index dates since a price.
+  const basket = (products || []).map(p => ({
+    prices: (historicalData && historicalData[p.name] && historicalData[p.name].price) || [],
+    ref: null, pending: null, missed: 0,
+  }));
+  // Compared in logs so up and down are symmetric; the tolerance keeps the
+  // boundary inclusive in both directions despite floating-point error.
+  const limit = Math.log(confirmRatio) + 1e-9;
+  const near = (x, y) => y != null && Math.abs(Math.log(x / y)) <= limit;
+  const inBasket = () => basket.filter(b => b.ref != null).length;
+
+  const values = dates.map(() => null);
+  const levels = [];                       // [{ t, price, date }], the non-null values
+  let level = 100;
+
+  for (let i = 0; i < dates.length; i++) {
+    const date = String(dates[i]);
+    // Text that isn't an ISO date can't be compared with the base.
+    if (!ISO_DATE.test(date) || date.slice(0, 10) < base) continue;
+    const priceOf = b => (Number.isFinite(b.prices[i]) && b.prices[i] > 0 ? b.prices[i] : null);
+
+    const priced = basket.filter(b => priceOf(b) != null).length;
+    if (priced === 0 || priced < minProducts) continue;   // no usable date: nothing ages
+
+    // Ageing comes before the half-basket bar. Otherwise, if most of the basket
+    // vanished for good, every later date would fail the bar, nobody would ever
+    // expire, and the index would stay frozen.
+    for (const b of basket) {
+      if (priceOf(b) != null) b.missed = 0;
+      else if (++b.missed > maxMissed) { b.ref = null; b.pending = null; }
+    }
+    if (priced < Math.ceil(inBasket() / 2)) continue;
+
+    let sum = 0;
+    for (const b of basket) {
+      const x = priceOf(b);
+      if (x == null) continue;                            // carried: a zero move
+      if (near(x, b.ref)) sum += Math.log(x / b.ref);
+      else if (near(x, b.pending)) sum += Math.log(x / (b.ref ?? b.pending));
+      else { b.pending = x; continue; }                   // unconfirmed: a zero move
+      b.ref = x;
+      b.pending = null;
+    }
+    const n = inBasket();
+    if (levels.length && n) level *= Math.exp(sum / n);   // the first level is 100
+    values[i] = level;
+    levels.push({ t: Date.parse(date), price: level, date: date.slice(0, 10) });
+  }
+
+  if (levels.length < 2) return null;
+  return {
+    values,
+    start: levels[0].date,
+    asOf:  levels[levels.length - 1].date,
+    level,
+    count: inBasket(),
+    change1d:  pctChangeOverDays(levels, 1),
+    change7d:  pctChangeOverDays(levels, 7),
+    change30d: pctChangeOverDays(levels, 30),
+  };
+}
+
+// The whole-pool index plus one per product type and per era, each computed from
+// its own members only. Returns { all, types: [{ key, index }],
+// eras: [{ key, label, index }] }: types in TYPE_CATEGORIES order without PACK,
+// eras newest first, groups too small for an index dropped. `all` may be null.
+export function sealedIndexGroups(products, historicalData, histDates, opts = {}) {
+  const pool = products || [];
+  const index = members => sealedIndex(members, historicalData, histDates, opts);
+  return {
+    all: index(pool),
+    types: TYPE_CATEGORIES.filter(key => key !== 'PACK')
+      .map(key => ({ key, index: index(pool.filter(p => typeCategory(p.type) === key)) }))
+      .filter(g => g.index),
+    eras: groupEras(pool)
+      .map(({ key, label, members }) => {
+        const names = new Set(members);
+        return { key, label, index: index(pool.filter(p => names.has(p.name))) };
+      })
+      .filter(g => g.index),
+  };
+}
+
 // ── Data-quality guards (Data Entry + the workbook validator) ──
 // Best-effort plausibility checks on the hand-entered data. They warn, never
 // block: the maintainer decides. Mirrored as non-fatal warnings in
