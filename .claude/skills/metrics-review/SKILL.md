@@ -23,11 +23,13 @@ convincingly. This skill guards that core.
   fallback (4) only. When you touch booster resolution, go through
   `resolveBoosters()` so the `packs` override is honoured.
 - **Type vs category** — `typeCategory()` maps each type to its filter/colour
-  bucket (`BOX`/`ETB`/`BUNDLE`/`PACK`); several types share one (ETB/ETB10/ETB8
+  bucket (`BOX`/`ETB`/`BUNDLE`/`COLLECTION`/`PACK`); several types share one (ETB/ETB10/ETB8
   → ETB, BUNDLE/BUNDLEDISPLAY → BUNDLE). `activeType` is a *category*, so all
   filtering and per-type chart colour goes through `typeCategory(p.type)`, never
   a raw `p.type === 'BOX'` comparison. `typeLabel()` is the short badge text.
-- **Price / Booster** = price ÷ boosters.
+- **Price / Booster** = (price − promo) ÷ boosters. The promo is the latest
+  tracked value of any bundled promo card, normalised by `appliedPromo()`;
+  `p.price` stays the full price, and `fairPrice()` adds the promo back.
 - **SV / Booster** = Set Value ÷ (Price / Booster) — the core value-density
   metric, higher is better. It is a value-for-money ×multiple, **not** a euro
   amount, and it is **threshold-independent**.

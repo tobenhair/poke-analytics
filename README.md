@@ -225,6 +225,8 @@ scripts/export-backup.mjs      Service-role backup: a re-importable .xlsx of
 scripts/prune-backups.mjs      Picks which backup folders are past retention
 tests/unit/metrics.test.mjs    Unit tests for every derived number in metrics.js
 tests/unit/repo-invariants.test.mjs  Checks facts that must agree across files
+tests/unit/agent-structure.test.mjs  Checks the .claude/ rules, agents and skills
+                         still point at files that exist
 tests/unit/export-backup.test.mjs  Unit tests for the backup workbook writer
 tests/unit/prune-backups.test.mjs  Unit tests for the backup retention rule
 tests/smoke.spec.mjs     Playwright test: page loads and every tab renders
@@ -240,6 +242,10 @@ tests/a11y.spec.mjs      Playwright + axe test: no serious/critical WCAG
                          reflow, 24px tap targets, and the phone board layout
 tests/local-cdn.mjs      Serves Chart.js/SheetJS from node_modules so the
                          browser tests run offline (and pins their versions)
+CLAUDE.md                Contributor guide: file map, global invariants, index
+.claude/rules/           …and the detail per area, loaded when that area is opened
+.claude/agents/          The agent team (plan, build, review, verify); `/deliver` runs it
+.claude/skills/          Review checklists per area, plus `/deliver`
 SUPABASE.md              Optional cloud-sync + login setup guide
 supabase/schema.sql      Database schema + Row-Level Security policies
 supabase/migrate-xlsx.mjs      One-time workbook → Supabase migration script

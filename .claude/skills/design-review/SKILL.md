@@ -133,7 +133,7 @@ the family; use the token):
   column has to declare whether it is `.col-detail` (dropped below 680px, where
   the board keeps only product · price · fair price), and a chart whose height
   is a function of its *row count* needs a wrapper with a height, not an aspect
-  ratio. See `CLAUDE.md` → *The board on a phone*.
+  ratio. See `.claude/rules/board.md` → *The board on a phone*.
 
 ## Question the aesthetics (run this checklist before committing UI)
 
@@ -152,7 +152,7 @@ the family; use the token):
    the page body never scrolls horizontally — wide content (tables, charts)
    scrolls inside its own `overflow-x:auto` container.
 7. **Invariants:** Preserved JS-referenced IDs/classes and `:root` variable
-   names (see `CLAUDE.md` → *Editing invariants*).
+   names (see `.claude/rules/design-system.md`).
 
 If a change fails any point, fix it or flag the trade-off explicitly — don't
 let the design quietly drift.

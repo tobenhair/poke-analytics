@@ -1,0 +1,47 @@
+---
+paths:
+  - "js/app.js"
+  - "js/core/state.js"
+  - "js/analysis/**"
+  - "js/charts/**"
+  - "js/ui/tabs.js"
+---
+
+# UI architecture: tabs, state, scope, selection
+
+## UI architecture
+
+Five tabs (Welcome / News / Analysis / Portfolio / Data Entry) are `.tab-pane`s toggled by `.tab-btn[data-tab]` — News (revealed by `renderNews()` once the `news` table returns rows, via the `hidden` attribute), Portfolio (`.sb-only`, signed-in) and Data Entry (`.admin-only`) are conditionally shown. The Analysis tab opens with the unnumbered **Where to start** shortlist (see below), then a single vertically-stacked column of full-width sections, each introduced by a numbered `.section-eyebrow` (01–04) — on-screen title first, internal name second: **01 The Board** (one table, three lenses — see *The board is one panel with three lenses* in `board.md`), **02 Age vs Value** (the scatter, with a fitted "expected value for age" line), **03 Price History**, **04 Trend Over Time**. What used to be three more sections — Relative Value and Momentum & Drawdown (now **lenses of §01 The Board**) and a "Value Per Booster" Top-10 bar chart (**retired** — redundant with the Where-to-start *Best value* lens, the Board's SV/Booster sort, and the §02 scatter, which plots the same metric against age) — are gone. The **What If / Scenario Explorer** is no longer a tab section either — it lives inside the product drill-down (see below), always scoped to the product on screen. The Portfolio tab has its own sections: **Your Portfolio** (the overview — the summary tiles `#portfolio-summary` and the value-over-time chart `#portfolio-value-chart` together at the top, the headline numbers beside the trajectory that plots them), **Holdings** (the add/buy editor + the `#portfolio-cards` grid), **Concentration & Rebalance**, **Price Alerts**, and last **Transaction Log** (the full buy/sell ledger — `#ledger-tbody`, `renderLedger()`; kept at the bottom as the occasional-reference record, condensed to the most recent `LEDGER_TOP_N` (5) with a `.board-more-btn` "View all" toggle on `ledgerShowAll`, like the Holdings and Concentration collapses). (The summary and value chart used to be in separate sections with the holdings editor wedged between them; they were merged into one top overview panel so the numbers and their trend read together.)
+
+Rendering follows a **state + render-function** pattern: app state in the one `state` object of `js/core/state.js` (`state.activeType` — the global type filter, a *category* (`BOX`/`ETB`/`BUNDLE`/`PACK`, or `ALL`) so an ETB pill scopes to every ETB variant, `sortKey`, `ageThreshold`, …) plus render functions (`updateTable`, `updateKPIs`, `renderOverview`, `renderScatterChart`, `renderRelativeValue`, `renderMomentum`, `initScenario`, …). Chart.js instances live in module-level vars and are **destroyed and recreated** on each re-render. Any new render function goes in the render list (`renderAll()`) so it runs on first load and after a data file loads. The Price History (§03) and SV/Booster Trend (§04) comparison views are built by a shared `createCompareView()` controller (instances `cmpHist`/`cmpSvb`) — a **Products ⇄ Sets ⇄ Eras** mode toggle, a capped multi-series picker (chips + a legend that toggles series). **Set and Era are both roll-up modes** (`mode !== 'product'`): a selection's line is `meanSeries()` over its members, so one line per set (`groupSets()`) or per era (`groupEras()` via `eraForRelease`, newest era first) — the catalogue-scale navigation view the collapsed tree can't give as a *chart*. Product mode is the leaf line (and the only one with the single-product Set-Value overlay), and in Product mode the selection **is the shared cross-filter** `selectedProducts` (see below), so both charts always plot the same products. Each instance is `wire()`d once at start-up and `refresh()`ed by the render list and on type-filter change; `syncSelection()` re-pulls the shared selection. *(Only **era** exists as a chart *scope filter*; see `activeEra` below.)* `activeType` scopes the board plus every analytical chart/comparison view via the `visibleProducts()` helper (`applyTypeFilter()`). **`activeEra`** is a **second global scope axis** beside it — an `ERAS` key (or `ALL`) from the `#era-filter` dropdown (`populateEraFilter()` fills it from the eras present in the data, newest first) — also applied in `visibleProducts()`, so "only Scarlet & Violet" narrows the board, scatter, overview, momentum/relative lenses and comparison views alike. `getFiltered()` (the board's Value lens) now starts from `visibleProducts()` so the board shares that exact type+era scope. The era filter deliberately does **not** touch the age-fit (fair prices stay computed over the whole `analysisProducts()` catalogue — scoping the *display* never moves a fair price) nor the Welcome KPI strip (a dataset teaser). Its change handler re-runs `applyTypeFilter()`. **`visibleProducts()` now applies more than type+era** — every scope facet (type, era, **set** `activeSet`, **price range** `priceMin`/`priceMax`, **age range** `ageMin`/`ageMax`) flows through a single `passesScope(p, skip)` predicate; see *Faceted filtering* in `board.md`. The board is also **Top-N by default** (`boardShowAll`/`renderBoardList`), and `applyTypeFilter()` calls `refreshFacetCounts()` first so the live facet counts follow every change.
+
+**Cross-filtering — one shared product selection drives every chart (PowerBI-style).** A `.sel-check` checkbox on **every board row** (all three lenses — `selCheckbox()` inside `.pn-head`, a custom `appearance:none` box sized to a 24×24 hit target for WCAG 2.5.8) toggles a product in the module-level **`selectedProducts`** `Set`, the single source of truth for the selection. Every mutation goes through **`toggleSelection()`** (or `clearSelection()`), then **`refreshSelectionViews()`** re-syncs all surfaces in one place: the row checkboxes (`syncSelectionCheckboxes()`), **both comparison charts** (their Product mode reads `selectedProducts` via `syncSelection()`/`pullSharedSel()` — so ticking a row adds a line to *both* §03 and §04 at once), and the **§02 scatter cross-highlight** (`renderScatterChart()` lights the selected points and dims the rest — a highlight, not a filter, so the age-fit line keeps its whole-catalogue context). The chart pickers edit the *same* set (the add-dropdown → `toggleSelection`, a chip's ✕ → remove), so the board checkboxes and the chart chips are two views of one selection. It's **capped at `COMPARE_CAP` (6)** — the palette length — so the selection can never exceed what the charts can legibly draw (a 7th tick is refused with a `flashSelectionNote()`); the `#chart-selection` bar in the filter row shows the count + a **Clear**. Session-only and **starts empty** — no product is pre-marked on first paint, so the board shows no pre-ticked row, the scatter no cross-highlight, and both comparison charts their "No products selected — tick a board row…" empty state until the user picks one; `pruneSelection()` drops names no longer in the data. (An earlier `seedSelectionIfEmpty()` that pre-selected a default product was removed — the clean, unhighlighted default is deliberate.) The delegated `change` listener on `.sel-check` survives every board re-render. Set/Era roll-up modes keep their own per-chart selection (a row checkbox can't express a roll-up).
+
+### Loose packs are reference, not ranked
+
+Loose single boosters are tracked per set as **`PACK`** products (one per set,
+Cardmarket-ingested like everything else — see the DB, ~32 of them), but they are
+deliberately kept **out of the analysis**. A loose pack carries none of a sealed
+box's premium, so on **SV/Booster** it beats every box and would always top the
+rankings ("always the recommended purchase") — a real concern that motivated this.
+So every analytical pool derives from **`analysisProducts()`** (`products` minus
+the `PACK` category): the board (`getFiltered()`), the charts/overview/relval/
+momentum/comparison (`visibleProducts()`), `updateKPIs()`, the Where-to-start
+shortlist, the
+age fit (`recomputeFit()` — packs would wreck the fit, so they get no fair
+price/verdict stamped), the `kpi-total` count, the rebalance shortlist, the alert
+and portfolio product pickers, and the demo. The board's **Single Pack** filter
+pill was removed with them. Packs stay in `products`/`historicalData` (so they
+round-trip through the same load/save path and appear in Data Entry for
+management), and they surface in exactly one place: **`loosePackFor(p)`** finds the
+`PACK` of a sealed product's set (by `setLogoKey()` — the SKU suffix stripped, so
+twin sets like Black Bolt / White Flare stay distinct) and `renderDrill()` shows
+its latest price as a **Loose pack price** stat tile (with the per-booster
+sealed-vs-loose %), plus a **Sealed premium** tile — the absolute € a buyer pays
+to go sealed vs the same booster count bought loose (`price − loose × boosters`;
+negative = sealed cheaper than the loose equivalent, highlighted green). The
+drill-down **price chart** also overlays a dashed **Loose equivalent (N×)** line —
+the loose pack's own price history × boosters, on the same € axis as the sealed
+Price, so the gap between the two lines is the sealed premium over time (it fills
+in as the pack accrues daily snapshots). Reference only — never a ranked buy.
+Nothing in `metrics.js` changed; the exclusion is purely presentational.
