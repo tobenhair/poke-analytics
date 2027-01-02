@@ -123,6 +123,9 @@ test('the demo page pitches before it lists, and is honest about what it withhol
   await expect(page.locator('#demo-page .section-desc')).toContainText('whole');
   await expect(page.locator('#demo-sets')).not.toContainText('Under fair price');
 
+  // No sealed index either: three releases aren't the market.
+  await expect(page.locator('#market-index')).toBeHidden();
+
   // Both explanations are reachable without signing in, and they are the same
   // dialogs the signed-in Welcome tab opens.
   await page.locator('#demo-page .method-open').click();

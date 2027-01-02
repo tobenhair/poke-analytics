@@ -51,13 +51,13 @@ flowchart TB
   recomp --> views
   cloud --> vNews["📰 <b>News</b> · renderNews()<br/>shown once the news table returns rows"]:::view
 
-  metrics["<b>metrics.js</b> — the pure core<br/>boostersFromType · deriveProducts · calcAgeWeight<br/>fair price · verdict · momentum · peer residuals<br/>scenario math · set roll-ups · portfolio helpers"]:::core
+  metrics["<b>metrics.js</b> — the pure core<br/>boostersFromType · deriveProducts · calcAgeWeight<br/>fair price · verdict · momentum · peer residuals<br/>scenario math · set roll-ups · sealed index · portfolio helpers"]:::core
   metrics -->|"imported by"| apply
   metrics -->|"imported by"| tests["tests/unit/<br/>one source of truth, not a copy"]:::note
 
   subgraph views["The views renderAll() draws — at start-up and after every data load"]
     direction LR
-    vAnalysis["📊 <b>Analysis</b><br/>renderOverview (Where to start) · 01–04<br/>the board: updateTable · renderRelativeValue · renderMomentum<br/>renderScatterChart · cmpHist / cmpSvb<br/>drill-down: initScenario"]:::view
+    vAnalysis["📊 <b>Analysis</b><br/>renderMarketIndex (sealed index) · renderOverview (Where to start) · 01–04<br/>the board: updateTable · renderRelativeValue · renderMomentum<br/>renderScatterChart · cmpHist / cmpSvb<br/>drill-down: initScenario"]:::view
     vPortfolio["💼 <b>Portfolio</b> · signed in<br/>renderPortfolio · renderAlerts<br/>renderPortfolioValueChart · renderBalancer · renderLedger"]:::view
     vEntry["✏️ <b>Data Entry</b> · admin only<br/>renderEntryTable · renderEntryQuality<br/><i>writes back: ☁ Save to cloud → Supabase<br/>(UI gating only — the real boundary is<br/>RLS is_admin()) · ⬇ Export → .xlsx</i>"]:::view
     vWelcome["👋 <b>Welcome</b> — lands here on sign-in<br/>updateKPIs (At a glance) · where to go +<br/>the shared #method-modal / #glossary-modal"]:::view

@@ -2,6 +2,7 @@
 // Declarations only: nothing here runs at import time except building constants.
 
 import { curMeta, fxRate } from './fx.js';
+import { pnlColor } from './palette.js';
 import { typeCategory, typeLabel } from '../../metrics.js';
 
 export function fmt(v, dec=0) {
@@ -20,6 +21,11 @@ export function typeBadge(type) {
 }
 
 export const withSign = (s, v) => (v > 0 ? '+' : v < 0 ? '−' : '') + s;
+
+// A percentage change, signed and tinted (green up, red down); null → a muted dash.
+export const chgSpan = v => v == null
+  ? '<span style="color:var(--muted)">—</span>'
+  : `<span style="color:${pnlColor(v)}">${withSign(fmt(Math.abs(v), 1) + '%', v)}</span>`;
 
 export const round2 = v => Math.round(v * 100) / 100;
 

@@ -137,6 +137,24 @@
    both are overridden in the 680px block so it goes full-bleed. */
 #portfolio-value-chart-wrap { padding: 20px var(--pad-x); }
 #portfolio-value-chart { max-height: 280px; }
+/* The sealed index, above the filters and Where to start: figures, a short chart
+   and its controls side by side, so the shortlist below stays near the top. */
+.index-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 12px; }
+.index-head .section-eyebrow { margin-top: 0; margin-bottom: 0; }
+.index-note { color: var(--muted); font-size: var(--text-sm); }
+.index-body { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 10px 24px; padding: 10px var(--pad-x); }
+.index-level { font-family: var(--font-display); font-size: var(--display-xl); line-height: 1; margin-right: 10px; }
+.index-base, .index-asof { font-size: var(--text-sm); color: var(--muted); }
+.index-changes { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--muted); margin: 4px 0; }
+.index-chart-wrap { position: relative; height: 80px; min-width: 0; }
+.index-controls { display: grid; gap: 8px; }
+.index-row { display: flex; align-items: center; gap: 8px 14px; }
+.index-row .range-pills { margin-bottom: 0; flex-wrap: nowrap; }
+.index-row .more-filters-btn { padding: 5px 12px; font-size: var(--text-sm); }
+#index-groups { border-top: 1px solid var(--hairline); }
+.index-stale { display: block; font-size: var(--text-xs); color: var(--muted); }
+#method-index { scroll-margin-top: 20px; }
 /* Expand-to-fullscreen affordance — offered at every width (the enlarged view
    is zoomable/pannable, useful on desktop too). margin-left:auto right-aligns
    it after the title/badge/controls. */

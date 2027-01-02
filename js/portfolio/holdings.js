@@ -8,7 +8,7 @@ import { analysisProducts, fairPriceTrusted, setStatus } from '../app.js';
 import { computeMomentum } from '../analysis/lenses.js';
 import { SET_LOGO_SKU_RE, ensureSetLogos, setLogoKey } from '../core/sets.js';
 import { openDrill } from '../drill/drill.js';
-import { fmt, money, round2, typeBadge, withSign } from '../core/format.js';
+import { chgSpan, fmt, money, round2, typeBadge, withSign } from '../core/format.js';
 import { pnlColor } from '../core/palette.js';
 import { state } from '../core/state.js';
 import { renderBalancer } from './balancer.js';
@@ -64,9 +64,6 @@ export function renderPortfolio() {
   // Trailing 7d/30d change of the whole basket's value, date-windowed like the
   // momentum table (percentages are FX-neutral, so no currency conversion).
   const valChg = portfolioValueChange(state.holdings, state.historicalData, state.histDates);
-  const chgSpan = v => v == null
-    ? '<span style="color:var(--muted)">—</span>'
-    : `<span style="color:${pnlColor(v)}">${withSign(fmt(Math.abs(v), 1) + '%', v)}</span>`;
 
   // Realised P&L across every recorded sale (lifetime) — shown even when all
   // holdings are closed, so a fully-sold portfolio still reports its result.

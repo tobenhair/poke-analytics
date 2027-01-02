@@ -65,6 +65,9 @@ import {
   buildLedger,
   fitConfidence,
   FIT_BANDS,
+  INDEX,
+  sealedIndex,
+  sealedIndexGroups,
 } from '../../metrics.js';
 
 // ── boostersFromType: the fixed physical constants ──────────────
@@ -1198,4 +1201,264 @@ test('buildLedger leaves a buy P&L null when the latest price is unknown', () =>
 test('buildLedger handles empty/nullish inputs', () => {
   assert.deepEqual(buildLedger([], [], {}), []);
   assert.deepEqual(buildLedger(null, null, null), []);
+});
+
+// ── sealedIndex: the chain-linked, equal-weighted price index ──
+// Consecutive ISO dates from a start date (default: the index base).
+const daysFrom = (n, from = INDEX.BASE) => Array.from({ length: n }, (_, i) =>
+  new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10));
+// Price rows → the index. Products are named A, B, C… in argument order.
+function indexOf(rows, { dates = daysFrom(rows[0].length), type = 'BOX', ...opts } = {}) {
+  const products = rows.map((_, i) => ({ name: String.fromCharCode(65 + i), type, release: '2024-01-26' }));
+  const hist = Object.fromEntries(rows.map((price, i) => [products[i].name, { price }]));
+  return sealedIndex(products, hist, dates, { minProducts: 1, ...opts });
+}
+function assertLevels(idx, expected, eps = 0.005) {
+  assert.ok(idx, 'expected an index, got null');
+  assert.equal(idx.values.length, expected.length);
+  expected.forEach((e, i) => {
+    if (e === null) assert.equal(idx.values[i], null, `date ${i}`);
+    else assert.ok(Math.abs(idx.values[i] - e) < eps, `date ${i}: ${idx.values[i]} ≠ ${e}`);
+  });
+}
+
+test('sealedIndex: the move is the geometric mean of the price relatives', () => {
+  // √(110/100 × 90/100) = √0.99 = 0.994987 → 99.499 (an arithmetic mean says 100)
+  const idx = indexOf([[100, 110], [100, 90]]);
+  assertLevels(idx, [100, 99.499], 0.0005);
+  assert.equal(idx.start, '2026-08-01');
+  assert.equal(idx.asOf, '2026-08-02');
+  assert.equal(idx.level, idx.values[1]);
+  assert.equal(idx.count, 2);
+  // 99.499/100 − 1 = −0.501%
+  assert.ok(Math.abs(idx.change1d + 0.501) < 0.001);
+  assert.equal(idx.change7d, null);
+});
+
+test('sealedIndex: a one-day price artefact never reaches the index', () => {
+  assertLevels(indexOf([[100, 100, 9, 100], [50, 50, 50, 50]]), [100, 100, 100, 100], 1e-9);
+});
+
+test('sealedIndex: a confirmed jump counts in full, one date late', () => {
+  // date 3 waits; date 4 agrees: √(200/100 × 1) = 1.41421 → 141.42
+  assertLevels(indexOf([[100, 100, 200, 200], [50, 50, 50, 50]]), [100, 100, 100, 141.42]);
+});
+
+test('sealedIndex: consecutive wild prices wait until two in a row agree', () => {
+  // 200, 400, 900 each disagree with the one before (×2, ×2, ×2.25). 990 is
+  // within ×1.5 of 900, so the whole 990/100 = ×9.9 lands then: √9.9 = 3.14643
+  assertLevels(indexOf([[100, 100, 200, 400, 900, 990], [50, 50, 50, 50, 50, 50]]),
+    [100, 100, 100, 100, 100, 314.643]);
+  // …and if it falls back to its old price instead, nothing ever happened.
+  assertLevels(indexOf([[100, 100, 200, 400, 900, 100], [50, 50, 50, 50, 50, 50]]),
+    [100, 100, 100, 100, 100, 100], 1e-9);
+});
+
+test('sealedIndex: a pending price can be confirmed after a gap', () => {
+  // 200 waits, one date has no price, then 210 agrees with 200:
+  // √(210/100) = 1.44914 → 144.914
+  assertLevels(indexOf([[100, 100, 200, null, 210], [50, 50, 50, 50, 50]]),
+    [100, 100, 100, 100, 144.914]);
+});
+
+test('sealedIndex: exactly ×1.5 and ÷1.5 need no confirmation', () => {
+  assertLevels(indexOf([[100, 100, 150]]), [100, 100, 150], 1e-6);      // 150/100
+  assertLevels(indexOf([[150, 150, 100]]), [100, 100, 66.667]);         // 100/150
+  assertLevels(indexOf([[100, 100, 151]]), [100, 100, 100], 1e-9);      // beyond: waits
+});
+
+test('sealedIndex: a bad first price does not enter the basket', () => {
+  // 9 is never confirmed; 100 then 100 agree, and joining adds ln(100/100) = 0.
+  const idx = indexOf([[null, 9, 100, 100], [50, 50, 50, 50]]);
+  assertLevels(idx, [100, 100, 100, 100], 1e-9);
+  assert.equal(idx.count, 2);
+});
+
+test('sealedIndex: a late joiner does not move the level', () => {
+  // date 2: B alone, 55/50 → 110. date 3: A joins at 500/500, both flat → 110.
+  assertLevels(indexOf([[null, 500, 500], [50, 55, 55]]), [100, 110, 110], 1e-9);
+});
+
+test('sealedIndex: a missing price is carried, then catches up', () => {
+  // date 3: √(110/100 × 1) = 1.048809 → 104.88. The gap comes after the product
+  // has joined; a gap straight after the first price gives the same levels.
+  assertLevels(indexOf([[100, 100, null, 110], [50, 50, 50, 50]]), [100, 100, 100, 104.881]);
+  assertLevels(indexOf([[100, null, 110], [50, 50, 50]]), [100, 100, 104.881]);
+});
+
+test('sealedIndex: a date with no prices is skipped and the next one spans it', () => {
+  const idx = indexOf([[100, null, 110], [100, null, 110]]);
+  assertLevels(idx, [100, null, 110], 1e-9);
+  // The only baseline is two days back, so this is not a 1-day change.
+  assert.equal(idx.change1d, null);
+});
+
+test('sealedIndex: a trailing skipped date leaves asOf on the last level', () => {
+  const idx = indexOf([[100, 110, null], [100, 110, null]]);
+  assertLevels(idx, [100, 110, null], 1e-9);
+  assert.equal(idx.asOf, '2026-08-02');
+  assert.ok(Math.abs(idx.change1d - 10) < 1e-9);
+});
+
+test('sealedIndex: 7d and 30d changes compare with the level that many days back', () => {
+  // One product, 100 + day number: day 30 = 130, day 23 = 123, day 0 = 100.
+  // 7d: 130/123 − 1 = 5.6911%. 30d: 130/100 − 1 = 30%. 1d: 130/129 − 1 = 0.7752%.
+  const idx = indexOf([Array.from({ length: 31 }, (_, i) => 100 + i)]);
+  assert.ok(Math.abs(idx.change1d - 0.7752) < 0.001);
+  assert.ok(Math.abs(idx.change7d - 5.6911) < 0.001);
+  assert.ok(Math.abs(idx.change30d - 30) < 1e-6);
+});
+
+test('sealedIndex: a product missing too long drops out and returns without a jump', () => {
+  const flat = [50, 50, 50, 50, 50, 50, 50];
+  // maxMissed 2: the third miss (date 5) drops A. Its return at 140 (within ×1.5
+  // of the old 100, so it would count if A were still held) needs confirming
+  // first, and joining adds ln(140/140) = 0.
+  const gone = indexOf([[100, 100, null, null, null, 140, 140], flat], { maxMissed: 2 });
+  assertLevels(gone, [100, 100, 100, 100, 100, 100, 100], 1e-9);
+  assert.equal(gone.count, 2);
+  // While it is out, only B counts.
+  assert.equal(indexOf([[100, 100, null, null, null], flat.slice(0, 5)], { maxMissed: 2 }).count, 1);
+  // Exactly maxMissed misses is still carried: √(140/100) = 1.18322
+  assertLevels(indexOf([[100, 100, null, null, 140], flat.slice(0, 5)], { maxMissed: 2 }),
+    [100, 100, 100, 100, 118.322]);
+});
+
+test('sealedIndex: losing most of the basket for good pauses the index, not freezes it', () => {
+  // Basket of 4, then only D is priced: 1 < ceil(4/2), so no level. With maxMissed
+  // 2 the other three expire on the third such date (date 5), which leaves D
+  // alone. Its move over the pause, 55/50, lands then → 110; then 60.5/55 → 121.
+  const lost = [100, 100, null, null, null, null];
+  const idx = indexOf([lost, lost, lost, [50, 50, 50, 50, 55, 60.5]], { maxMissed: 2 });
+  assertLevels(idx, [100, 100, null, null, 110, 121], 1e-9);
+  assert.equal(idx.count, 1);
+});
+
+test('sealedIndex: a repeated artefact is not confirmed by the earlier one', () => {
+  // The normal price in between clears the first 9, so the second 9 is new again.
+  assertLevels(indexOf([[100, 100, 9, 100, 9, 100], [50, 50, 50, 50, 50, 50]]),
+    [100, 100, 100, 100, 100, 100], 1e-9);
+});
+
+test('sealedIndex: a price that returns resets the count of missed dates', () => {
+  // Three misses in total but never two in a row, so maxMissed 2 is not exceeded.
+  const idx = indexOf([[100, 100, null, 100, null, 100, null], Array(7).fill(50)], { maxMissed: 2 });
+  assert.equal(idx.count, 2);
+});
+
+test('sealedIndex: by default 14 missed dates are carried and the 15th drops the product', () => {
+  const gap = n => [[100, 100, ...Array(n).fill(null)], Array(n + 2).fill(50)];
+  assert.equal(indexOf(gap(14)).count, 2);
+  assert.equal(indexOf(gap(15)).count, 1);
+});
+
+test('sealedIndex: dates below minProducts do not count as missed', () => {
+  // Dates 3-5 have one price (< 2), so they are skipped. On date 6 A has missed
+  // one counted date, not four, and is still held when it returns on date 7:
+  // (140/100 × 1 × 1)^(1/3) = 1.118689 → 111.869
+  const idx = indexOf([
+    [100, 100, null, null, null, null, 140],
+    [50, 50, null, null, null, 50, 50],
+    [20, 20, 20, 20, 20, 20, 20],
+  ], { minProducts: 2, maxMissed: 2 });
+  assertLevels(idx, [100, 100, null, null, null, 100, 111.869]);
+});
+
+test('sealedIndex: the half-basket bar rounds up', () => {
+  // Basket of 3, one priced: 1 < ceil(3/2) = 2, so there is no level.
+  assertLevels(indexOf([[100, 100, null], [100, 100, null], [50, 50, 55]]), [100, 100, null]);
+});
+
+test('sealedIndex: dropping out also forgets an unconfirmed price', () => {
+  // 200 was waiting when A expired. 210 must not be confirmed by it: A is not
+  // back in the basket yet, and the level stays 100 (not √(210/200) → 102.47).
+  const idx = indexOf([[100, 100, 200, null, null, null, 210], Array(7).fill(50)], { maxMissed: 2 });
+  assertLevels(idx, Array(7).fill(100), 1e-9);
+  assert.equal(idx.count, 1);
+});
+
+test('sealedIndex: starts on the first valid date on or after the base', () => {
+  // July prices are ignored and the base date itself is missing from the axis.
+  const dates = ['2026-07-30', '2026-07-31', '2026-08-03', '2026-08-04'];
+  const idx = indexOf([[10, 20, 100, 110]], { dates });
+  assertLevels(idx, [null, null, 100, 110], 1e-9);
+  assert.equal(idx.start, '2026-08-03');
+});
+
+test('sealedIndex: monthly history gives a level but no mislabelled short change', () => {
+  const idx = indexOf([[100, 110]], { dates: ['2026-08-01', '2026-09-01'] });
+  assertLevels(idx, [100, 110], 1e-9);
+  assert.equal(idx.change1d, null);
+  assert.equal(idx.change7d, null);
+  assert.ok(Math.abs(idx.change30d - 10) < 1e-9);   // 31 days, within 30 ± 15
+});
+
+test('sealedIndex: no index without enough usable data', () => {
+  assert.equal(sealedIndex([], {}, []), null);
+  assert.equal(sealedIndex(null, null, null), null);
+  assert.equal(sealedIndex([{ name: 'X', type: 'BOX' }], {}, daysFrom(3), { minProducts: 1 }), null);
+  assert.equal(indexOf([[100, 110]], { dates: ['2026-04-20', '2026-07-31'] }), null); // before the base
+  assert.equal(indexOf([[100]]), null);                                 // one level
+  assert.equal(indexOf([[0, 0, 0]]), null);                             // zero is not a price
+  assert.equal(indexOf([[0, 0, 0]], { minProducts: 0 }), null);
+  assert.equal(indexOf([[100, 110]], { dates: ['Aug 2026', 'Sep 2026'] }), null); // not ISO
+  const four = [[100, 110], [100, 110], [100, 110], [100, 110]];
+  assert.equal(indexOf(four, { minProducts: undefined }), null);        // default needs 5
+  assertLevels(indexOf([...four, [100, 110]], { minProducts: undefined }), [100, 110], 1e-9);
+});
+
+test('sealedIndex: scaling every price changes nothing', () => {
+  const rows = [[100, 104, 99, 180, 185], [50, null, 53, 51, 52], [300, 310, 20, 305, 290]];
+  const a = indexOf(rows);
+  const b = indexOf(rows.map(r => r.map(v => (v == null ? null : v * 7.3))));
+  assertLevels(b, a.values, 1e-9);
+});
+
+test('sealedIndex: later prices never revise earlier levels, and inputs are untouched', () => {
+  const rows = [[100, 104, 99, 180, 185, 20, 21], [50, null, 53, 51, 52, 52, null]];
+  const copy = structuredClone(rows);
+  const full = indexOf(rows);
+  for (let n = 2; n < 7; n++) {
+    assert.deepEqual(indexOf(rows.map(r => r.slice(0, n))).values, full.values.slice(0, n));
+  }
+  assert.deepEqual(rows, copy);
+});
+
+test('sealedIndex: prices bouncing around a flat level do not drift upward', () => {
+  // Ten products alternate 100 and 120, half out of phase, ending where they began.
+  // An arithmetic chain gains (1.2 + 1/1.2)/2 = 1.0167 a day: ×2.7 after 60 days.
+  const rows = Array.from({ length: 10 }, (_, k) =>
+    Array.from({ length: 61 }, (_, d) => ((d + k) % 2 ? 120 : 100)));
+  assert.ok(Math.abs(indexOf(rows).level - 100) < 1e-6);
+  // The same with uneven noise from a fixed generator: every product returns to
+  // 100 on the last date, so the level must too, whatever happened in between.
+  let seed = 1;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const noisy = Array.from({ length: 10 }, () =>
+    Array.from({ length: 61 }, (_, d) => (d === 0 || d === 60 ? 100 : 90 + 20 * rnd())));
+  assert.ok(Math.abs(indexOf(noisy).level - 100) < 1e-6);
+});
+
+test('sealedIndexGroups: one index per type and era, packs and small groups left out', () => {
+  const mk = (name, type, release) => ({ name, type, release });
+  const products = [
+    mk('b1', 'BOX', '2024-01-26'), mk('b2', 'BOX', '2024-01-26'),       // SV
+    mk('e1', 'ETB', '2021-01-01'), mk('e2', 'ETB10', '2021-01-01'),     // SWSH
+    mk('u1', 'BUNDLE', '2018-01-01'),                                   // SM, alone
+    mk('p1', 'PACK', '2018-01-01'), mk('p2', 'PACK', '2014-06-01'),
+  ];
+  const hist = Object.fromEntries(products.map(p => [p.name, { price: [100, 100] }]));
+  hist.b1.price = [100, 121];   // boxes: √1.21 = 1.1 → 110
+  hist.e1.price = hist.e2.price = [100, 90];   // ETBs, both pack counts → 90
+  const g = sealedIndexGroups(products, hist, daysFrom(2), { minProducts: 2 });
+  assert.deepEqual(g.types.map(t => t.key), ['BOX', 'ETB']);
+  assertLevels(g.types[0].index, [100, 110], 1e-9);
+  assertLevels(g.types[1].index, [100, 90], 1e-9);
+  // SM holds the bundle and a pack (the caller's pool decides); XY has one member.
+  assert.deepEqual(g.eras.map(e => [e.key, e.label]),
+    [['SV', 'Scarlet & Violet'], ['SWSH', 'Sword & Shield'], ['SM', 'Sun & Moon']]);
+  assertLevels(g.eras[0].index, [100, 110], 1e-9);
+  // All seven: (1.21 × 0.9 × 0.9)^(1/7) = 0.9801^(1/7) = 0.997133 → 99.713
+  assertLevels(g.all, [100, 99.713]);
+  assert.deepEqual(sealedIndexGroups([], {}, []), { all: null, types: [], eras: [] });
 });

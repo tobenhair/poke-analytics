@@ -110,6 +110,7 @@
 <link rel="modulepreload" href="js/analysis/overview.js">
 <link rel="modulepreload" href="js/analysis/selection.js">
 <link rel="modulepreload" href="js/charts/compare.js">
+<link rel="modulepreload" href="js/charts/market-index.js">
 <link rel="modulepreload" href="js/charts/scatter.js">
 <link rel="modulepreload" href="js/charts/time-axis.js">
 <link rel="modulepreload" href="js/charts/zoom.js">
@@ -378,18 +379,19 @@
   </div>
 </div>
 
-<!-- ═══════════ HOW THE FAIR PRICE WORKS ═══════════
-     Opened from the confidence button in the board's Fair Price header. The
+<!-- ═══════════ HOW THE NUMBERS WORK ═══════════
+     The fair price and the sealed index. Opened from every .method-open: the
+     board's confidence button, the index, the footer and the two landing pages. The
      method used to live in two places a phone can't reach: a `title` tooltip
      (no hover on touch) and a ~200-word paragraph. This is the reachable one. -->
 <div class="modal-overlay" id="method-modal">
   <div class="modal" style="max-width:520px;" role="dialog" aria-modal="true" aria-labelledby="method-heading" tabindex="-1">
     <button class="modal-close" id="method-close" type="button" aria-label="Close">✕</button>
-    <h2 id="method-heading">How the fair price works</h2>
-    <p class="modal-intro">In one paragraph, so you can judge how much to lean on it.</p>
+    <h2 id="method-heading">How the numbers work</h2>
+    <p class="modal-intro">The fair price and the sealed index, so you can judge how much to lean on them.</p>
 
     <div class="modal-section">
-      <h3>The method</h3>
+      <h3>How the fair price works</h3>
       <p class="method-text">Sealed product tends to lose value density as it ages. So the app fits a
       straight line through <em>every</em> tracked product — SV/Booster against age — and reads off the
       value a product of this age would be expected to have. Turn that expectation back into euros and
@@ -410,6 +412,20 @@
       <strong>Rough estimate</strong> — age explains little here, so the fair price is greyed out and
       the buy/avoid verdict ignores it entirely rather than pretending. The underlying statistic (R²)
       is on each product's drill-down.</p>
+    </div>
+
+    <div class="modal-section">
+      <h3 id="method-index" tabindex="-1">How the sealed index is built</h3>
+      <p class="method-text">The index shows whether sealed Pokémon prices are going up or down as a whole. It
+      starts at <strong>100 on 1 August 2026</strong>, and every product counts the same, so a few expensive
+      vintage boxes can't dominate. Each day's move is measured only across products tracked on both days, so a
+      new listing doesn't make it jump. Loose packs are left out.</p>
+      <p class="method-text">If a price is missing, the last one is carried for up to 14 days of data. A price that
+      rises by more than half, or falls by more than a third, in one step waits until the next price agrees. That
+      keeps data errors out, but it means a big real move shows one price late. New releases are included, so
+      their usual slide after launch counts. Past values can change when products are added or corrected.</p>
+      <p class="method-text">It tracks price only and describes the market. It is <strong>not a buy signal</strong>
+      for any product.</p>
     </div>
 
     <div class="modal-section">
@@ -447,7 +463,7 @@
   <div class="modal" style="max-width:640px;" role="dialog" aria-modal="true" aria-labelledby="glossary-heading" tabindex="-1">
     <button class="modal-close" id="glossary-close" type="button" aria-label="Close">✕</button>
     <h2 id="glossary-heading">What the numbers mean</h2>
-    <p class="modal-intro">Every term on the board, defined once.</p>
+    <p class="modal-intro">Every term on the Analysis tab, defined once.</p>
 
     <div class="modal-section">
       <table class="glossary">
@@ -487,6 +503,10 @@
           <tr>
             <th scope="row">Buy Signal</th>
             <td>Flagged when a product's price dropped at least 5% since the last snapshot while its set value held within ±5% — a possible mispricing.</td>
+          </tr>
+          <tr>
+            <th scope="row">Sealed index</th>
+            <td>The price trend of all sealed products together, each counted equally. 100 is the level on 1 August 2026, so 104 means prices are up 4% since then. A market trend, not a buy signal.</td>
           </tr>
         </tbody>
       </table>
@@ -562,6 +582,13 @@
     <button class="modal-close" id="changelog-close" type="button" aria-label="Close">✕</button>
     <h2 id="changelog-heading">What's new</h2>
     <p class="modal-intro">Notable changes, newest first.</p>
+
+    <div class="modal-section">
+      <h3>January 2027</h3>
+      <ul class="method-text" style="margin:0; padding-left:20px; line-height:1.6;">
+        <li>Sealed Pokémon index — one line for whether the whole market is up or down, with changes per product type and era.</li>
+      </ul>
+    </div>
 
     <div class="modal-section">
       <h3>August 2026</h3>
@@ -818,7 +845,7 @@
     </div>
 
     <p class="link-row">
-      <button type="button" class="text-link method-open" aria-haspopup="dialog">How the fair price works</button>
+      <button type="button" class="text-link method-open" aria-haspopup="dialog">How the numbers work</button>
       <button type="button" class="text-link glossary-open" aria-haspopup="dialog">What the numbers mean</button>
     </p>
 
@@ -1047,7 +1074,7 @@
            within a release. -->
       <h2 class="section-eyebrow">How to read it</h2>
       <p class="link-row">
-        <button type="button" class="text-link method-open" aria-haspopup="dialog">How the fair price works</button>
+        <button type="button" class="text-link method-open" aria-haspopup="dialog">How the numbers work</button>
         <button type="button" class="text-link glossary-open" aria-haspopup="dialog">What the numbers mean</button>
       </p>
 
@@ -1103,11 +1130,56 @@
     <button class="guide-btn admin-only" id="guide-btn"><svg class="icon" aria-hidden="true"><use href="#i-guide"/></svg> Format Guide</button>
   </div>
 
+  <!-- ── The sealed index: is the market up or down? ──
+       Above the filters because it ignores them: always every sealed product,
+       and a ratio, so the currency doesn't move it either. Kept short so Where
+       to start stays near the top. Hidden, heading included, while the data has
+       no index (renderMarketIndex). -->
+  <section id="market-index" class="fade-in" aria-labelledby="market-index-heading" style="animation-delay:0.04s" hidden>
+    <div class="index-head">
+      <h2 class="section-eyebrow" id="market-index-heading">Sealed Pokémon index</h2>
+      <p class="index-note">All tracked sealed products. The filters below don't change it.</p>
+    </div>
+    <div class="panel">
+      <div class="index-body">
+        <div>
+          <div><span class="index-level" id="index-level"></span> <span class="index-base" id="index-base"></span></div>
+          <div class="index-changes" id="index-changes"></div>
+          <div class="index-asof" id="index-asof"></div>
+        </div>
+        <div class="index-chart-wrap"><canvas id="index-chart" role="img" aria-label="Sealed Pokémon index over time"></canvas></div>
+        <div class="index-controls">
+          <div class="index-row">
+            <div class="range-pills" data-range="index"></div>
+            <button type="button" class="chart-expand-btn" data-chart="index" aria-label="Expand sealed index chart to full screen"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          </div>
+          <div class="index-row">
+            <button type="button" class="pill more-filters-btn" id="index-groups-btn" aria-expanded="false" aria-controls="index-groups">By type and era</button>
+            <button type="button" class="text-link method-open" data-focus="#method-index" aria-haspopup="dialog">How it's built</button>
+          </div>
+        </div>
+      </div>
+      <div class="table-wrap" id="index-groups" role="region" aria-label="Index changes by type and era" tabindex="0" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th style="text-align:right">1d</th>
+              <th style="text-align:right">7d</th>
+              <th style="text-align:right">30d</th>
+            </tr>
+          </thead>
+          <tbody id="index-groups-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <!-- ── Global scope filters (Type + Era), pulled to the top of the tab ──
        Type and Era are the two catalogue-wide scope axes: each narrows EVERY
        analytical surface at once — the Where-to-start shortlist, the board and
-       every chart — through passesScope()/visibleProducts(). So they lead the
-       tab, above the answer they scope. The board-specific controls (age
+       every chart — through passesScope()/visibleProducts(). So they sit
+       above the answer they scope; only the index above ignores them. The board-specific controls (age
        threshold, search, verdict, sort, and the advanced facets behind "More
        filters") stay down in the board's own filter row, where they act. Same
        ids and handlers as before — only the DOM position moved. -->
@@ -1728,7 +1800,7 @@
     <div class="last-update" id="last-update-wrap" style="margin-bottom:14px;">Last updated: <span id="last-update-date">—</span><span class="stale-note" id="last-update-stale"></span></div>
     <p style="margin:0 0 10px;">Price data from Cardmarket, refreshed daily · Set logos from TCGdex · Always do your own research</p>
     <p class="link-row" style="justify-content:center; margin:0 0 14px;">
-      <button type="button" class="text-link method-open" aria-haspopup="dialog">How the fair price works</button>
+      <button type="button" class="text-link method-open" aria-haspopup="dialog">How the numbers work</button>
       <button type="button" class="text-link glossary-open" aria-haspopup="dialog">What the numbers mean</button>
       <button type="button" class="text-link privacy-open" aria-haspopup="dialog">Privacy</button>
       <button type="button" class="text-link changelog-open" aria-haspopup="dialog">What's new</button>

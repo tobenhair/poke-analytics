@@ -69,7 +69,7 @@ export const state = {
   ageFit: null,
   startLens: 'safe',    // Where-to-start lens: 'safe' | 'deal' | 'value' | 'sell'
   // Time-range window per time-series chart (days, 0 = all); see time-axis.js.
-  chartRange: { hist: 0, svb: 0, portfolio: 0, drill: 0, zoom: 0 },
+  chartRange: { index: 0, hist: 0, svb: 0, portfolio: 0, drill: 0, zoom: 0 },
   drillProduct: null,   // the product the drill-down shows (null = closed)
   // The what-if sandbox in the drill-down, scoped to the product on screen
   // (renderDrill() sets it, then calls initScenario()).
