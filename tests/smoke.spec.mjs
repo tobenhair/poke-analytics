@@ -399,6 +399,8 @@ test('time-series line charts are continuous — no default point markers', asyn
   await page.goto('/');
   await page.locator('.tab-btn[data-tab="analysis"]').click();
   await expect(page.locator('#tab-analysis')).toBeVisible();
+  // Nothing is selected at first, so there is no chart until a product is added.
+  await page.locator('#hist-add').selectOption({ index: 1 });
   await page.waitForFunction(
     () => window.Chart && window.Chart.getChart('trend-chart') && window.Chart.getChart('ratio-chart'));
 
@@ -409,6 +411,8 @@ test('time-series line charts are continuous — no default point markers', asyn
       .map(d => ({ r: d.pointRadius, hr: d.pointHoverRadius }));
     return { hist: read('trend-chart'), svb: read('ratio-chart') };
   });
+  expect(style.hist.length).toBeGreaterThan(0);
+  expect(style.svb.length).toBeGreaterThan(0);
   for (const d of [...style.hist, ...style.svb]) {
     expect(d.r, 'line hides its points by default').toBe(0);
     expect(d.hr, 'a point surfaces on hover').toBeGreaterThan(0);
@@ -578,6 +582,24 @@ test('a checkbox on each board row cross-filters both comparison charts (unified
   await expect(page.locator('#chart-selection')).toBeHidden();
   await expect(page.locator('#hist-chips .cmp-chip')).toHaveCount(0);
   await expect(page.locator('#svb-chips .cmp-chip')).toHaveCount(0);
+
+  // With nothing to draw there is no chart: an empty time axis reads 1970-01-01.
+  for (const [canvas, chips, key] of [['trend-chart', 'hist-chips', 'hist'], ['ratio-chart', 'svb-chips', 'svb']]) {
+    await expect(page.locator(`#${chips} .cmp-empty`)).toBeVisible();
+    await expect(page.locator(`#${canvas}`)).toBeHidden();
+    await expect(page.locator(`.range-pills[data-range="${key}"]`)).toBeHidden();
+    await expect(page.locator(`.chart-expand-btn[data-chart="${key}"]`)).toBeHidden();
+    expect(await page.evaluate(id => !!window.Chart.getChart(id), canvas)).toBe(false);
+  }
+
+  // Adding a product brings both charts back at full size, on real dates.
+  await page.locator('#hist-add').selectOption({ index: 1 });
+  for (const [canvas, key] of [['trend-chart', 'hist'], ['ratio-chart', 'svb']]) {
+    await expect(page.locator(`#${canvas}`)).toBeVisible();
+    await expect(page.locator(`.chart-expand-btn[data-chart="${key}"]`)).toBeVisible();
+    await expect.poll(async () => (await page.locator(`#${canvas}`).boundingBox()).height).toBeGreaterThan(100);
+    expect(await page.evaluate(id => window.Chart.getChart(id).scales.x.min, canvas)).toBeGreaterThan(Date.UTC(2020, 0, 1));
+  }
 });
 
 // Parse the board's headline count ("N products") — the live filtered total.
