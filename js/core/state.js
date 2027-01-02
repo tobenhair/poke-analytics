@@ -3,7 +3,7 @@
 // the one list of everything the app remembers, and every write is greppable
 // (`state.activeType =`). Chart instances, timers and caches are NOT here —
 // they stay private to the module that owns them.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only.
+// Declarations only.
 
 import { sampleProducts, sampleHistoricalData, sampleHistDates } from './sample-data.js';
 

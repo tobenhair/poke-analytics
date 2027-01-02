@@ -1,8 +1,7 @@
 // Writes to the cloud: the admin's Save to cloud (the Data Entry buffers),
 // Resolve ids and Sync catalog (the Cardmarket Edge Functions), and the user's
 // display-currency choice.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { setStatus } from '../app.js';
 import { reportClientError } from './beacons.js';

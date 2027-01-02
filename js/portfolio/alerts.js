@@ -1,7 +1,6 @@
 // Price Alerts (signed-in): fixed € and %-under-fair buy targets, their
 // triggered state, the board's bell flag, and the auto-saved rows.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { analysisProducts, setStatus } from '../app.js';
 import { updateTable } from '../analysis/board.js';

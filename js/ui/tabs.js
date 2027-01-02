@@ -1,6 +1,5 @@
 // The tab bar — an ARIA tablist with a roving tabindex.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { recordView } from '../cloud/beacons.js';
 import { initEntryTab } from '../entry/data-entry.js';

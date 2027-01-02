@@ -1,8 +1,7 @@
 // The News tab: headlines from the public `news` table (written server-side by
 // the news-fetch job), grouped by category. Feed text is untrusted: escaped,
 // and only http(s) links.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { escHtml, safeUrl } from '../core/format.js';
 import { state } from '../core/state.js';

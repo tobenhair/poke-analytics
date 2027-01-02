@@ -1,8 +1,7 @@
 // The product drill-down — one product, one screen: the set identity, stats,
 // verdict ingredients, data maturity, the user's holding, links, and the price
 // and SV/Booster charts.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { fairPriceTrusted, loosePackFor } from '../app.js';
 import { isBuySignal, isSellSignal } from '../analysis/board.js';

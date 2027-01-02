@@ -1,8 +1,7 @@
 // The workbook reader: parseXlsx() turns pokemon_data.xlsx into the aligned
 // products / historicalData / histDates the app runs on. Keep
 // scripts/validate-workbook.mjs in step with it.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { formatISO } from '../app.js';
 import { PRODUCT_TYPE_CODES, deriveProducts } from '../../metrics.js';

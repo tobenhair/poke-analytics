@@ -1,8 +1,7 @@
 // Scope facets (type, era, set, price and age ranges) — one predicate,
 // passesScope(), behind every analytical view — with their live counts, the
 // More-filters disclosure, Reset, and the saved views (localStorage).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { applyBoardLens, boardSets, renderBoard, updateTable } from './board.js';
 import { analysisProducts, applyTypeFilter } from '../app.js';

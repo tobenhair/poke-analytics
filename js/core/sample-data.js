@@ -1,8 +1,7 @@
 // The hardcoded fallback dataset: shown only when the workbook (and the cloud)
 // can't load, and then flagged by the "sample data" banner. Keep the three
 // mutually consistent. state.js starts from these; the loaders replace them.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 export const sampleProducts = [
   { name: "Team Up Booster Box", type: "BOX", release: "2019-02-01", age: 7.32, price: 8900, setVal: 7999, pricePerBooster: 247.2, svPerBooster: 32.4, ageWeight: 1, score: 32.4 },

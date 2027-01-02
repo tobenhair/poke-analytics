@@ -1,7 +1,6 @@
 // The board's Relative and Momentum lenses, and the set-vs-product bar chart
 // they carry.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { boardSets, renderBoardList, setBoardHint } from './board.js';
 import { visibleProducts } from './filters.js';

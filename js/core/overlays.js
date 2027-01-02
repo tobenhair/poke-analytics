@@ -1,7 +1,6 @@
 // Dialogs: open/close with focus management, the closer registry, and the
 // topmost-overlay lookup the keyboard trap uses (WCAG 2.4.3, 4.1.2).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 // Every .modal-overlay is a real dialog (role/aria-modal/accessible name in the
 // markup). This adds the behaviour those attributes promise: opening moves

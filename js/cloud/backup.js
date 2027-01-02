@@ -1,7 +1,6 @@
 // The admin's in-tool full backup: every table the session may read, as one
 // JSON download. Bounded by RLS by design (see meta.note in the file).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { setStatus } from '../app.js';
 import { allSnapshots, fetchAllRows } from './client.js';

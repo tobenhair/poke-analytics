@@ -1,8 +1,7 @@
 // Data Entry (admin): the price / set-value grid with its advisory strips,
 // prefill and bulk paste, staleness, and the .xlsx export. The buffers it edits
 // (entryData, productUrls, …) live in core/state.js.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { formatISO, setStatus } from '../app.js';
 import { fmt, typeBadge } from '../core/format.js';

@@ -187,8 +187,9 @@ The in-app **File Format Guide** (the **Format Guide** button on the **Analysis*
 ```
 index.html               The dashboard's markup
 css/                     The stylesheet, split in cascade order (tokens → base → … → font-roles)
-js/                      The app as ES modules: app.js (start-up) + core/, analysis/, charts/, drill/,
-                         portfolio/, entry/, data/, cloud/, ui/
+js/                      The app as ES modules: app.js (start-up, the render list, boot) + one module
+                         per feature in core/, analysis/, charts/, drill/, portfolio/, entry/, data/,
+                         cloud/, ui/ — each wires its own controls (file map: CLAUDE.md)
 metrics.js               The analytical core as pure functions (shared by the
                          page and the unit tests — one source of truth)
 pokemon_data.xlsx        Tracked data workbook

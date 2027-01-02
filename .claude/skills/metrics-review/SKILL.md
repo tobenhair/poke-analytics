@@ -42,10 +42,10 @@ in one loader.
 ## The ordering invariant (this was a real, fixed bug)
 
 `recomputeScores()` recomputes each product's `ageWeight` and `score` from the
-current `ageThreshold`, and **must run before the first render** in *both*:
-
-- the `INIT` block, and
-- `applyNewData()`.
+current `ageThreshold`, and **must run before the first render**. It is the
+render list's first step (`renderAll()` in `js/app.js`, after the SV/Booster
+divisor), and both start-up and `applyNewData()` render only through that list,
+so every render sees fresh scores. Keep it first.
 
 Skip it and the initial view shows the scores baked into the source data
 instead of the ones for the active threshold. The `ageWeight`/`score` written
@@ -57,16 +57,20 @@ it is *not* recomputed there.
 
 Rendering is a **state + render-function** pattern: app state in the one
 `state` object of `js/core/state.js` (`state.activeType` — the global type filter, `sortKey`, `ageThreshold`, …)
-plus render functions (`updateTable`, `updateKPIs`, `updateTopPicks`,
-`renderSVBChart`, `renderScatterChart`, `renderRelativeValue`, `renderMomentum`,
-`initScenario`, …) and the §06/§08 comparison controllers (`cmpHist`/`cmpSvb`,
-built by `createCompareView()`; `init()` in INIT, `refresh()` in
-`applyNewData()` and on type-filter change). Chart.js instances are destroyed
-and recreated on each re-render.
+plus render functions (`updateTable`, `updateKPIs`, `renderOverview`,
+`renderScatterChart`, `renderRelativeValue`, `renderMomentum`, `initScenario`, …)
+and the §03/§04 comparison controllers (`cmpHist`/`cmpSvb`, built by
+`createCompareView()`; `wire()` once at start-up, `refresh()` from the render
+list and on type-filter change). Chart.js instances are destroyed and recreated
+on each re-render.
 
-**Any new render function must be wired into both `INIT` and `applyNewData()`**
-— otherwise it works on first load but not after a data file loads, or vice
-versa. This is the single most common footgun when adding a metric view.
+**A new view that reads the data goes in the render list** (`renderAll()` in
+`js/app.js`), which start-up and `applyNewData()` both run — so it renders on
+first load and after every data load. (Before the index.html split this was two
+lists kept in step by hand, the most common footgun when adding a metric view.)
+If the view also follows the filters or the currency, add it to
+`applyTypeFilter()` / `renderCurrencySensitive()` too. Its controls go in its
+feature's `wire…()`.
 
 ## Checklist before committing a metrics change
 
@@ -75,12 +79,12 @@ versa. This is the single most common footgun when adding a metric view.
 2. **Formula in the shared helper?** Derivation lives in `deriveProducts()`,
    once — not duplicated per loader.
 3. **Recompute ordering?** If anything affects `ageWeight`/`score`, does
-   `recomputeScores()` still run before the first render in **both** `INIT` and
-   `applyNewData()`?
+   `recomputeScores()` still run first in the render list (`renderAll()`), before
+   any view?
 4. **Threshold behaviour?** Moving the age-threshold slider updates weighted
    scores and re-ranks, but leaves `svPerBooster` unchanged.
-5. **Render wiring?** Any new render function is called from **both** `INIT` and
-   `applyNewData()`, and its Chart.js instance is destroyed before recreation.
+5. **Render wiring?** Any new render function is in the render list
+   (`renderAll()`), and its Chart.js instance is destroyed before recreation.
 6. **Spot-check a number.** Pick one product and verify Price/Booster,
    SV/Booster, Age Weight, and Wtd. Score by hand against the definitions above.
 

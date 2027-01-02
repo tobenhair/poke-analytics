@@ -1,8 +1,7 @@
 // Sign-in and the account: the auth overlay, the demo-vs-app switch
 // (setAuthedUI), password change / recovery, account deletion, and the
 // profile-menu wiring.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { updateTable } from '../analysis/board.js';
 import { downloadFullBackup } from './backup.js';

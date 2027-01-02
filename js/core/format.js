@@ -1,6 +1,5 @@
 // Formatters: numbers, money in the display currency, HTML escaping, the type badge.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 import { curMeta, fxRate } from './fx.js';
 import { typeCategory, typeLabel } from '../../metrics.js';

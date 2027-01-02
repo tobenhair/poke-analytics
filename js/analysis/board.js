@@ -1,8 +1,7 @@
 // §01 The Board — one panel, three lenses. The lens switch, the Value lens
 // (updateTable), and the shared Era → Set → Product tree with its Top-N
 // leaderboard that all three lenses render through.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from './filters.js';
 import { renderBoardLensChart, renderMomentum, renderRelativeValue } from './lenses.js';

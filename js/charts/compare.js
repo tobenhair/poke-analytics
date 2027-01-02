@@ -1,8 +1,7 @@
 // §03 Price History and §04 SV/Booster Trend: the shared comparison-view
 // controller (Products ⇄ Sets ⇄ Eras, capped series, legend toggles) and its
 // two instances.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from '../analysis/filters.js';
 import { toggleSelection } from '../analysis/selection.js';

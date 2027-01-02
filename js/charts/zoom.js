@@ -1,8 +1,7 @@
 // The enlarged chart: a pan/zoom clone of any chart in a full-screen dialog,
 // turned landscape on a portrait phone (native lock, or the CSS rotation with
 // its touch remap).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { boardLensChart } from '../analysis/lenses.js';
 import { cmpHist, cmpSvb } from './compare.js';

@@ -1,8 +1,7 @@
 // "Where to start" — the Analysis tab's one answer, four lenses (Safe pick,
 // Best deal, Best value, Consider selling) — and the Welcome tab's
 // At-a-glance KPI strip.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from './filters.js';
 import { analysisProducts, fairPriceTrusted } from '../app.js';

@@ -28,6 +28,19 @@ other way or doesn't ship.
 
 Condensed history — details live in the git log and `CLAUDE.md`.
 
+- **`index.html` split into modules (no build step).** The one ~10,400-line file
+  carried rules that existed only because everything shared one scope: code had
+  to sit above `INIT`, every render function had to be wired into two lists, and
+  any code could reassign any state. It is now `index.html` (markup), seven `css/`
+  files in the original cascade order, and native ES modules under `js/`, with no
+  user-visible change. In five PRs: the checkers and a computed-style diff tool
+  (`npm run style:diff`) first, then the CSS, the shared core (one `state`
+  object), the features (one module each), and last the wiring — each feature
+  wires its own controls in a `wire…()`, and one render list (`renderAll()`) serves
+  start-up and every data load. Only `js/app.js` runs code as it loads. Every step
+  was proven style-identical to the one before, and the cold load held steady
+  (module preloads keep the ~40 files fetching in parallel). The file map is in
+  `CLAUDE.md` → *Where the code lives*.
 - **Box price 30-day moving average — Phase A (the drill-down overlay).** The one
   chart indicator the Aug-2026 derivative study endorsed (daily box returns are
   anti-persistent noise, so a mean is the right smoother and oscillators over-fit).
@@ -417,8 +430,9 @@ Condensed history — details live in the git log and `CLAUDE.md`.
   section and global toggles, persistence across a reload). Also caught here, by
   the smoke test rather than by inspection: module-level `const`s declared
   *after* the inline `INIT` block are in the temporal dead zone when INIT calls
-  into them, which silently took out the rest of INIT's wiring — the block now
-  sits above INIT with a comment saying why.
+  into them, which silently took out the rest of INIT's wiring. The block was
+  moved above INIT then; the index.html split later made it a module of its own
+  (`js/ui/explainers.js`), which retired the rule.
 - **The visual system reconciled with itself.** Four fixes from
   [`docs/visual-design-review.md`](docs/visual-design-review.md), bundled because
   they touch the same surface. **V1, the palette:** the charts carried a *second*
@@ -765,21 +779,6 @@ around it.
 Items are tagged **Bug** (something is wrong today), **Fix** (something is
 right but poorly built) or **Feature** (something new).
 
-- **Split `index.html` into modules (no build step).** *(Fix — in progress.)*
-  The one ~10,400-line file carries rules that exist only because everything
-  shares one scope (code must sit above `INIT`; every render function wired into
-  two lists; state reassignable from anywhere). Split into `css/` and native ES
-  modules under `js/` — one state object, one render list, one entry point — with
-  no build step and no user-visible change. Plan and phases:
-  `IMPLEMENTATION.md` item 17. **Phase 0 done**: the checkers, the offline-cache
-  invariants and `scale:measure` read the split files, and `npm run style:diff`
-  proves each move leaves every computed style unchanged. **Phase 1 done**: the stylesheet is
-  seven `css/` files in its original cascade order, proven style-identical.
-  **Phase 2 done**: all mutable app state is one `state` object
-  (`js/core/state.js`), and the shared helpers are `js/core/` + `js/charts/` modules.
-  **Phase 3 done**: the app is `js/app.js` (start-up) plus feature modules
-  (`analysis/`, `charts/`, `drill/`, `portfolio/`, `entry/`, `cloud/`, …).
-
 - **Non-linear fair-price curve — investigated; keep linear.** *(Investigate →
   decided.)* The fair price inverts a **linear** OLS fit of SV/Booster vs age
   (`linearFit` → `expectedSvPerBooster` → `fairPrice` in `metrics.js`); the
@@ -932,7 +931,27 @@ right but poorly built) or **Feature** (something new).
   would compound lag into the ranked number, so it's a deliberate maintainer call.
   Oscillators and vol-badges are **not** worth it on this slow, jumpy, thin data.
 
-_This theme has no open investigations left: the non-linear curve, the
+- **A separate fair-price model per product type.** *(Investigation.)* Today
+  one age fit (SV/Booster against age) covers every sealed product, so a Booster
+  Box, an ETB, a Bundle and a Collection are all judged against the same line.
+  Their pack economics differ: an ETB or a Collection carries a premium for its
+  extras (sleeves, dice, promo cards), so it may sit below the box line at every
+  age and read as "over fair price" for being what it is. Investigate whether a
+  fit per type category (`typeCategory()`: BOX / ETB / BUNDLE / COLLECTION), or
+  one fit with a per-type offset, gives more honest fair prices.
+  - **Measure first:** the residuals of the current fit grouped by type (is one
+    type systematically above or below the line?), and each type's own fit with
+    its R² and sample size.
+  - **The catch is sample size:** splitting leaves each type fewer points, and a
+    weak fit already switches the fair price off (`fairPriceTrusted()`). So a
+    per-type fit may need its own trust gate, a minimum count, or a fallback to
+    the shared fit. A shared slope with a per-type offset needs fewer points
+    than fully separate fits.
+  - **Decide** whether to switch, and write the result down here. If it ships,
+    the change is in `recomputeFit()` and `metrics.js` (unit-tested), and the
+    methodology dialog explains it.
+
+_Apart from the per-type fit above, this theme has no open investigations left: the non-linear curve, the
 robust/launch-trimmed fit and the parallel-line prognosis were all investigated
 and closed or deferred (keep OLS; parallel-line deferred until history deepens),
 and the derivative-indicator study points to the 30-day MA already planned under
@@ -1473,6 +1492,30 @@ stored/ranked box price the 30-day mean of the *raw daily blend*, kept in a
 separate field so the mean is never taken of a mean (interim price stays the
 `(trend + avg)/2` blend until Phase B lands). Design detail below is retained as
 the record of why each choice was made.
+
+- **Find new products automatically in the daily job.** *(Investigation.)*
+  Today every tracked product is added by hand in Data Entry; the daily job then
+  prices it. Investigate letting the job notice new relevant sealed products on
+  Cardmarket itself, so a new set's boxes, ETBs and bundles appear without
+  manual entry.
+  - **Finding candidates:** the nonsingles catalogue the job already reads
+    (`products_nonsingles`) lists every sealed product with its `idProduct`,
+    `idExpansion` and category. A candidate is a product not yet in `products`,
+    in a category we track, from an expansion we track or a newer one.
+  - **Filtering what's relevant:** the catalogue holds far more than we track
+    (Japanese and other-language products, display cases, blisters, tins,
+    graded or opened items). The rules need writing down, likely by category and
+    name patterns, and tested the same way `scripts/cardmarket-lib.mjs` is.
+  - **Review before tracking:** a wrong automatic add would put a product in
+    every ranking, so the safe first version only **proposes**. The job writes
+    candidates to a review list, and Data Entry shows them for the admin to
+    accept (with type, release date and pack count filled in) or dismiss. A
+    dismissed product is remembered so it isn't proposed again.
+  - **Open questions:** where the release date comes from (the catalogue may not
+    carry it); how to map Cardmarket's categories onto our types
+    (BOX / ETB / BUNDLE / COLLECTION / PACK); and whether it fits the Edge
+    runtime's memory limit alongside the daily price work, or belongs in the
+    **Sync catalog** refresh instead.
 
 **Lead route: Cardmarket's official bulk catalogue downloads.**
 The maintainer located Cardmarket's published productCatalog files — served

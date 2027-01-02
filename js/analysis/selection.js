@@ -1,8 +1,7 @@
 // The cross-filter selection: one shared set of products (state.selectedProducts),
 // ticked on any board row or added from a comparison chart, that drives both
 // comparison charts and the scatter highlight. Capped at COMPARE_CAP.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { cmpHist, cmpSvb } from '../charts/compare.js';
 import { renderScatterChart } from '../charts/scatter.js';

@@ -51,7 +51,7 @@ npm test            # all four
 - `validate` catches a malformed workbook before it silently degrades the live
   page. Run it after any data or contract change.
 - The e2e specs are the backstop for "a tab stopped rendering" bugs (e.g. a
-  render function not wired into both `INIT` and `applyNewData()`, or a missed
+  render function left out of the render list `renderAll()`, or a missed
   `recomputeScores()`) and for the Supabase surface (gating, pivot, auto-save
   payloads) via the fake SDK — no cloud credentials needed for either.
 - `tests/a11y.spec.mjs` is the conformance gate: axe (serious/critical only) on
