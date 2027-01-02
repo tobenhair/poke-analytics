@@ -26,8 +26,15 @@ other way or doesn't ship.
 
 ## Done
 
-Condensed history — details live in the git log and `CLAUDE.md`.
+Condensed history — details live in the git log, `CLAUDE.md` and `.claude/rules/`.
 
+- **An agent team, and contributor docs that load on demand.** `CLAUDE.md` had
+  grown to 138 KB, loaded in full by every session and agent. It is now a short
+  core (file map, global invariants, an index), with the per-area detail moved
+  into path-scoped files in `.claude/rules/`. On top of it sit eight agents
+  (`.claude/agents/`: a planner, three builders, three reviewers, a verifier)
+  and a `/deliver` skill that runs one backlog item through them.
+  `tests/unit/agent-structure.test.mjs` guards the wiring.
 - **`index.html` split into modules (no build step).** The one ~10,400-line file
   carried rules that existed only because everything shared one scope: code had
   to sit above `INIT`, every render function had to be wired into two lists, and

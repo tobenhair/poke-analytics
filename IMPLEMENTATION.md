@@ -13,6 +13,8 @@ need a decision or a spike before detailed planning would be honest.
 
 ## Cross-cutting conventions (apply to every item)
 
+- **`/deliver <item>` runs an item through the agent team** (`CLAUDE.md` → *The
+  agent team*). Worth it for the larger items; do a small fix directly.
 - **One item = one branch = one PR.** Small, reviewable, revertable.
 - **Load the guard skills before touching their areas** (`.claude/skills/`):
   `design-review` for any UI, `data-integrity` for data/schema/loaders,
@@ -331,7 +333,7 @@ step 1; leave the rest of item 2b filed and dormant.)*
 
 *Size: M/L. Touches: `supabase/schema.sql` (index + view), the loader +
 drill-down + portfolio paths in `index.html`, `tests/fake-supabase-sdk.js`,
-`tests/signed-in.spec.mjs`, `CLAUDE.md` (the load-path + data-model notes),
+`tests/signed-in.spec.mjs`, `.claude/rules/cloud.md` (the load-path notes),
 `ROADMAP.md`. Dependencies: none.*
 
 ---
@@ -481,7 +483,7 @@ an EMA-like lag. Instead:
 
 **Definition of done (Phase A):** `movingAverageSeries` unit-tested; the overlay
 renders on the drill-down price chart and is suppressed on thin history; docs
-updated (`CLAUDE.md` charts section, ROADMAP fast-follow line); one branch/PR.
+updated (`.claude/rules/drill-down.md`, ROADMAP fast-follow line); one branch/PR.
 Phase B is filed but not started until the maintainer opts in.
 
 --- Both UX passes have run
@@ -489,8 +491,8 @@ Phase B is filed but not started until the maintainer opts in.
 the defects they found are fixed and ROADMAP's *Known bugs* is empty. **Items 10 (Accessibility), 8
 (Mobile optimisation) and 7 (Collapsible section descriptions) have shipped** —
 their plans are deleted per the rule below, and what they built is documented in
-`CLAUDE.md` → *Accessibility structure*, *The board on a phone* and *Collapsible
-explainers*. The remaining items in this theme are the visual-consistency fixes
+`.claude/rules/` → `accessibility.md`, `board.md` (*The board on a phone*) and
+`explainers.md`. The remaining items in this theme are the visual-consistency fixes
 from `docs/visual-design-review.md` and the larger restructure work below.
 
 ## THEN — design & usability
@@ -695,7 +697,7 @@ sanity-checking thin Tradera weeks. Not part of the core loop.
   scraped text and never invents a price. Gate behind sign-in; per-use cost
   means it lands last. Prerequisite: none technically, but product-wise wait
   for the fair-price surfaces to stabilise post-UX-restructure.
-- **PWA / installable.** *Shipped — see `CLAUDE.md` → Installable app (PWA) and
+- **PWA / installable.** *Shipped — see `.claude/rules/deploy-and-backup.md` and
   ROADMAP → Done.* Delivered as `manifest.webmanifest` + `icons/`
   (`scripts/gen-pwa-icons.mjs`) + `sw.js` (network-first app shell, cache-first
   CDN libs, Supabase/FX bypassed) + a header install button, pinned by

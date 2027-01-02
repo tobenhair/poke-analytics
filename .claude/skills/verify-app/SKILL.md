@@ -24,7 +24,7 @@ python3 -m http.server 8000   # then open http://localhost:8000
 If you're "testing" over `file://`, you're testing the fallback, not your
 change.
 
-## The four automated checks (run all)
+## The five automated checks (run all)
 
 ```bash
 npm run test:unit   # metrics.js: every derived number, as pure-function tests
@@ -32,8 +32,9 @@ npm run test:unit   # metrics.js: every derived number, as pure-function tests
 npm run validate    # workbook matches the parseXlsx()/deriveProducts() contract
                     # (+ advisory data-quality warnings — read them)
 npm run check:dead-code  # unused CSS classes, element IDs, functions
+npm run check:design-tokens  # colours and font sizes that bypass the tokens
 npm run test:e2e    # Playwright: static smoke, signed-in surface, accessibility
-npm test            # all four
+npm test            # all five
 ```
 
 - The unit suite guards the numbers themselves — the app imports the same
@@ -76,7 +77,7 @@ Automated checks don't judge whether it looks or behaves right. In the browser:
    (not the sample fallback). Check the browser console for errors.
 2. **All the tabs** — Welcome, Analysis, and (signed in) Portfolio and Data
    Entry: each renders, charts draw, tables populate. Signing in lands on
-   Analysis, so reach Welcome from the tab bar rather than expecting it.
+   Welcome.
    With cloud sync configured, check the **logged-out demo page** too — it is a
    separate surface (`#demo-page`), not a tab, and nothing about it is exercised
    by loading the app signed in.
