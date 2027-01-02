@@ -1,7 +1,6 @@
 // Fire-and-forget beacons: runtime errors into client_errors, and anonymous
 // per-session page views into page_views. Both are no-ops in static mode.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { state } from '../core/state.js';
 

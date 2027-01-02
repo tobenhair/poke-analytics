@@ -1,7 +1,6 @@
 // The Portfolio value-over-time chart: the current holdings valued at every
 // snapshot against the flat cost basis (axes dropped on a phone).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 //
 // ── Portfolio value over time (the change chart) ──
 // Values the current holdings at every tracked snapshot (portfolioValueSeries)
@@ -11,7 +10,7 @@
 // currency changes. One Chart.js instance in the destroy-and-recreate pattern.
 
 import { isNarrowViewport } from '../app.js';
-import { timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
+import { registerRangeTarget, timePoints, timeTooltipTitle, timeXScale } from '../charts/time-axis.js';
 import { money } from '../core/format.js';
 import { fxRate } from '../core/fx.js';
 import { COLOR, alpha } from '../core/palette.js';
@@ -106,4 +105,9 @@ export function renderPortfolioValueChart() {
       }),
     },
   });
+}
+
+// Its range pills re-window the chart. Wired once at start-up (app.js).
+export function wireValueChart() {
+  registerRangeTarget('portfolio', { charts: () => [portfolioValueChart] });
 }

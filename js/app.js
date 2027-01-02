@@ -1,21 +1,25 @@
-// The application script — the entry module index.html loads. It was the page's
-// inline <script type="module"> until the index.html split (IMPLEMENTATION.md
-// item 17), and the features are moving out of it into their own modules.
-// The scoring/derivation math lives in metrics.js as pure, unit-tested
-// functions so the browser and the tests share one source of truth. Top-level
-// declarations here are module-scoped (not globals), which nothing else on the
-// page relies on — the inline handlers and the reveal script use only the DOM.
+// The entry module index.html loads, and the only one that runs anything as it
+// loads: start-up (INIT — wire every control, then the first render), the data
+// load (tryAutoLoad / boot) and the path every loader takes (applyNewData → the
+// render list). It also keeps the few helpers the whole app shares: the analysis
+// pool, the age fit, the data-source banner and the status line.
+//
+// Every other module only declares. Features import from here and from each
+// other, and this file imports them back; the cycles are harmless because a
+// function declaration is usable as soon as the module graph links, and nothing
+// calls another module while loading. The scoring math is metrics.js (pure and
+// unit-tested, shared with the tests); all mutable state is js/core/state.js.
 import { resolveBoosters, typeCategory, recomputeScores, linearFit, fairPrice, FAIR_PRICE_MIN_R2, verdict, sellSignal } from '../metrics.js';
-import { initRangePills, registerRangeTarget } from './charts/time-axis.js';
+import { initRangePills } from './charts/time-axis.js';
 import { CURRENCY_META, fetchFxRates } from './core/fx.js';
-import { closeOverlay, dismissTopOverlay, focusablesIn, openOverlay, registerOverlayCloser, topOverlay } from './core/overlays.js';
+import { wireOverlays } from './core/overlays.js';
 import { COLOR } from './core/palette.js';
 import { state } from './core/state.js';
-import { confirmIfIncomplete, confirmSuspiciousEntries, exportXlsx, focusNextEmpty, prefillFromLast, renderEntryTable, updateLastUpdated } from './entry/data-entry.js';
-import { addOrUpdateAlert, renderAlerts } from './portfolio/alerts.js';
-import { commitHolding, exitPortfolioEdit, renderPortfolio } from './portfolio/holdings.js';
-import { exportLedgerCsv } from './portfolio/ledger.js';
-import { portfolioValueChart } from './portfolio/value-chart.js';
+import { updateLastUpdated, wireDataEntry } from './entry/data-entry.js';
+import { renderAlerts, wireAlerts } from './portfolio/alerts.js';
+import { renderPortfolio, wireHoldings } from './portfolio/holdings.js';
+import { wireLedger } from './portfolio/ledger.js';
+import { wireValueChart } from './portfolio/value-chart.js';
 import { openPasswordRecovery, setAuthedUI, showAuthOverlay, wireAuthControls } from './cloud/auth.js';
 import { initErrorReporting, reportClientError } from './cloud/beacons.js';
 import { SB_CFG, SB_ENABLED, loadSupabaseSdk } from './cloud/client.js';
@@ -23,19 +27,20 @@ import { loadDemo } from './cloud/demo.js';
 import { loadFromSupabase } from './cloud/load.js';
 import { persistCurrency } from './cloud/save.js';
 import { setLogoKey } from './core/sets.js';
-import { closeDrill, drillPriceChart, drillSvbChart, renderDrill } from './drill/drill.js';
-import { initScenario, updateScenario } from './drill/scenario.js';
-import { applyBoardLens, renderBoard, updateTable } from './analysis/board.js';
-import { applyView, captureView, loadSavedViews, persistSavedViews, populateEraFilter, readRange, refreshFacetCounts, renderSavedViews, resetFilters, setMoreFilters, updateFilterChrome } from './analysis/filters.js';
-import { computeMomentum, renderBoardLensChart } from './analysis/lenses.js';
-import { renderOverview, updateKPIs } from './analysis/overview.js';
-import { clearSelection, pruneSelection, renderSelectionBar, toggleSelection } from './analysis/selection.js';
-import { cmpHist, cmpSvb, svbDivisor } from './charts/compare.js';
+import { renderDrill, wireDrill } from './drill/drill.js';
+import { initScenario, wireScenario } from './drill/scenario.js';
+import { applyBoardLens, renderBoard, wireBoard } from './analysis/board.js';
+import { populateEraFilter, refreshFacetCounts, renderSavedViews, wireFilters } from './analysis/filters.js';
+import { computeMomentum, wireLenses } from './analysis/lenses.js';
+import { renderOverview, updateKPIs, wireOverview } from './analysis/overview.js';
+import { pruneSelection, renderSelectionBar, wireSelection } from './analysis/selection.js';
+import { cmpHist, cmpSvb, rebuildSvbDivisor } from './charts/compare.js';
 import { renderScatterChart } from './charts/scatter.js';
-import { ZOOM_PORTRAIT_MQ, closeChartZoom, openChartZoom, rebuildZoomChart, zoomChart, zoomNativeLandscape } from './charts/zoom.js';
+import { wireChartZoom } from './charts/zoom.js';
 import { parseXlsx } from './data/xlsx.js';
 import { initSectionDescriptions } from './ui/explainers.js';
-import { activateTab, tabButtons } from './ui/tabs.js';
+import { wireTabs } from './ui/tabs.js';
+import { wireInfoDialogs } from './ui/dialogs.js';
 
 // ============================================================
 // DATA & STATE
@@ -93,19 +98,14 @@ export function formatISO(d) {
   return s; // give up — return as-is
 }
 
-// calcAgeWeight() and recomputeScores() now live in metrics.js (imported
-// above). recomputeScores(products, ageThreshold) is called with this script's
-// live state before the first render in both INIT and applyNewData().
-
 // ============================================================
 // FAIR PRICE — the age-fit line, inverted to euros per product
 // ============================================================
 // Fit SV/Booster against age across all products, then stamp each product with
 // its fair price (what its set value would cost at the age-expected SV/Booster)
 // and the signed gap of the live price vs that fair price. Threshold-independent
-// — svPerBooster and age don't move with the age slider — so this runs once per
-// data load (INIT and applyNewData), before the first render, alongside
-// recomputeScores(). Reads: products[].age/svPerBooster/setVal/boosters/price.
+// — svPerBooster and age don't move with the age slider — so the render list runs
+// it once per data load, right after recomputeScores() and before any view. Reads: products[].age/svPerBooster/setVal/boosters/price.
 function recomputeFit() {
   // Fit over sealed products only — a loose pack's SV/Booster is an order of
   // magnitude higher (no box premium) and would wreck the age fit. Packs are
@@ -147,73 +147,8 @@ export function fairPriceTrusted() {
 }
 
 // ============================================================
-// ANALYSIS — the views are analysis/*.js and charts/*.js
+// RE-RENDERS — after a filter or currency change
 // ============================================================
-// Range pills: the chart(s) each key re-windows (charts/time-axis.js).
-registerRangeTarget('hist',      { charts: () => [cmpHist.getChart()] });
-registerRangeTarget('svb',       { charts: () => [cmpSvb.getChart()] });
-registerRangeTarget('portfolio', { charts: () => [portfolioValueChart] });
-registerRangeTarget('drill',     { charts: () => [drillPriceChart, drillSvbChart] });
-registerRangeTarget('zoom',      { rebuild: () => rebuildZoomChart() });
-
-// The SV/Booster chart's per-product divisor, from the starting dataset
-// (charts/compare.js; refreshed on every data load).
-state.products.forEach(p => {
-  if (p.setVal && p.svPerBooster) svbDivisor[p.name] = p.setVal / p.svPerBooster;
-});
-
-// ============================================================
-// EVENT LISTENERS
-// ============================================================
-// Board type pills (BOX/ETB/BUNDLE) are now the global type filter: scoped to
-// #type-filters so they don't collide with the comparison views' own mode
-// pills, and they re-render every analytical view — not just the board table.
-document.querySelectorAll('#type-filters .pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    document.querySelectorAll('#type-filters .pill').forEach(p => {
-      p.classList.remove('active');
-      p.setAttribute('aria-pressed', 'false');
-    });
-    pill.classList.add('active');
-    pill.setAttribute('aria-pressed', 'true');
-    state.activeType = pill.dataset.type;
-    applyTypeFilter();
-  });
-});
-
-// The "Where to start" lens toggle (Safe / Deal / Value) re-ranks the lead
-// shortlist without touching anything else. syncLensPills() reflects the
-// effective lens (Deal falls back to Safe on a weak fit).
-document.querySelectorAll('#start-lens .pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    state.startLens = pill.dataset.lens;
-    renderOverview();
-  });
-});
-
-// The board's Value / Relative / Momentum lens toggle — swaps which table is
-// shown and re-renders it (applyBoardLens), leaving the Type filter and search
-// in place across lenses.
-document.querySelectorAll('#board-lens .pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    state.boardLens = pill.dataset.lens;
-    applyBoardLens();
-  });
-});
-
-// The comparison chart's Sets ⇄ Products toggle (Relative / Momentum lenses).
-document.querySelectorAll('#board-chart-mode .pill').forEach(pill => {
-  pill.addEventListener('click', () => {
-    state.boardChartMode = pill.dataset.mode;
-    document.querySelectorAll('#board-chart-mode .pill').forEach(p => {
-      const on = p.dataset.mode === state.boardChartMode;
-      p.classList.toggle('active', on);
-      p.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    renderBoardLensChart();
-  });
-});
-
 // Re-render everything the global type filter scopes: the board plus the
 // analytical charts/tables and the comparison views.
 export function applyTypeFilter() {
@@ -239,111 +174,6 @@ function renderCurrencySensitive() {
   if (state.drillProduct) renderDrill();
 }
 
-document.getElementById('sort-select').addEventListener('change', e => {
-  state.sortKey = e.target.value;
-  updateTable();
-});
-
-// Era scope filter — a second global scoping axis beside the Type pills. Like
-// applyTypeFilter, it re-renders every view that reads visibleProducts().
-document.getElementById('era-filter').addEventListener('change', e => {
-  state.activeEra = e.target.value;
-  applyTypeFilter();
-});
-
-// Cross-filter: a board-row checkbox toggles its product in the shared selection
-// that drives every chart. Delegated (one document listener) so it survives every
-// board re-render across all three lenses.
-document.addEventListener('change', e => {
-  const cb = e.target.closest('.sel-check');
-  if (!cb) return;
-  toggleSelection(cb.dataset.name, cb.checked);
-});
-document.getElementById('clear-selection').addEventListener('click', clearSelection);
-
-// Leading + trailing debounce: run immediately when idle (so a first keystroke
-// feels instant), then coalesce a burst of keystrokes into one trailing call.
-// renderBoard() reads the module-level searchTerm (set synchronously below), so
-// every invocation — leading or trailing — uses the latest query, no stale args.
-function debounce(fn, delay) {
-  let timer = null, last = 0;
-  return (...args) => {
-    const now = Date.now();
-    clearTimeout(timer);
-    if (now - last >= delay) { last = now; fn(...args); }
-    else timer = setTimeout(() => { last = Date.now(); fn(...args); }, delay);
-  };
-}
-// Debounce the board's per-keystroke tree rebuild: updateTable() is O(N) and, as
-// the catalogue grows, re-running it on every character is the board's worst hot
-// path (measured ~50–92 ms/keystroke at 200–400 products — see ROADMAP scale
-// work). updateFilterChrome() stays synchronous — it's cheap and keeps the Reset
-// control in step with what's typed.
-const debouncedRenderBoard = debounce(renderBoard, 160);
-document.getElementById('board-search').addEventListener('input', e => {
-  state.searchTerm = e.target.value;
-  updateFilterChrome();       // cheap, immediate: reset-control visibility
-  debouncedRenderBoard();     // expensive tree rebuild — debounced
-});
-
-document.getElementById('verdict-filter').addEventListener('change', e => {
-  state.verdictFilter = e.target.value;
-  updateFilterChrome();
-  updateTable();
-});
-
-// ── Advanced facets ──────────────────────────────────────────
-document.getElementById('more-filters-btn').addEventListener('click', () => setMoreFilters(!state.showMoreFilters));
-
-document.getElementById('set-filter').addEventListener('change', e => {
-  state.activeSet = e.target.value;
-  applyTypeFilter();
-});
-
-// Price / age range inputs — canonical € / years, an open end when blank. Each
-// re-scopes every view (like the other facets) via applyTypeFilter.
-['price-min', 'price-max', 'age-min', 'age-max'].forEach(id => {
-  document.getElementById(id).addEventListener('input', () => {
-    state.priceMin = readRange('price-min'); state.priceMax = readRange('price-max');
-    state.ageMin   = readRange('age-min');   state.ageMax   = readRange('age-max');
-    applyTypeFilter();
-  });
-});
-
-document.getElementById('reset-filters').addEventListener('click', resetFilters);
-
-// ── Saved views ──────────────────────────────────────────────
-document.getElementById('saved-views').addEventListener('change', e => {
-  const v = loadSavedViews().find(x => x.name === e.target.value);
-  if (v) applyView(v);
-  e.target.value = '';   // the picker is an action, not a persistent selection
-});
-document.getElementById('save-view').addEventListener('click', () => {
-  const input = document.getElementById('view-name');
-  const name = input.value.trim();
-  if (!name) { input.focus(); return; }
-  const views = loadSavedViews().filter(v => v.name !== name);   // replace a same-named view
-  views.push(captureView(name));
-  persistSavedViews(views);
-  renderSavedViews();
-  input.value = '';
-});
-document.getElementById('delete-view').addEventListener('click', () => {
-  const sel = document.getElementById('saved-views');
-  const name = sel.value;
-  if (!name) return;
-  persistSavedViews(loadSavedViews().filter(v => v.name !== name));
-  renderSavedViews();
-});
-
-document.getElementById('age-threshold-slider').addEventListener('input', e => {
-  state.ageThreshold = parseFloat(e.target.value);
-  document.getElementById('age-threshold-display').textContent = state.ageThreshold.toFixed(1);
-  recomputeScores(state.products, state.ageThreshold);
-  updateKPIs();
-  renderBoard();
-});
-
 // ============================================================
 // APPLY NEW DATA — the one path every loader takes
 // ============================================================
@@ -359,12 +189,6 @@ export function applyNewData({ newProducts, newHistoricalData, newHistDates, new
   state.histDates.length = 0;
   newHistDates.forEach(d => state.histDates.push(d));
 
-  // Rebuild svbDivisor
-  Object.keys(svbDivisor).forEach(k => delete svbDivisor[k]);
-  state.products.forEach(p => {
-    if (p.setVal && p.svPerBooster) svbDivisor[p.name] = p.setVal / p.svPerBooster;
-  });
-
   // Load URLs from file, then preserve any in-session edits not in the file
   if (newLinks) {
     Object.keys(state.productUrls).forEach(k => delete state.productUrls[k]);
@@ -374,27 +198,36 @@ export function applyNewData({ newProducts, newHistoricalData, newHistDates, new
   }
   state.scenarioProduct = state.products[0]?.name || '';
 
-  // Re-render everything
-  recomputeScores(state.products, state.ageThreshold); // apply the current age threshold to freshly loaded data
-  recomputeFit();                          // age-fit line + per-product fair price (threshold-independent)
-  populateEraFilter();                     // refresh the Era scope dropdown (keeps a still-valid selection)
-  pruneSelection();                        // drop selected products no longer in the data
+  renderAll();
+}
+
+// ============================================================
+// THE RENDER LIST — every view that reads the data, in render order
+// ============================================================
+// Start-up and applyNewData() both run it, so a view added here renders on first
+// load and after every data load. The scores and the age fit come first: every
+// view below reads them.
+function renderAll() {
+  rebuildSvbDivisor();
+  recomputeScores(state.products, state.ageThreshold);
+  recomputeFit();              // age-fit line + per-product fair price (threshold-independent)
+  populateEraFilter();         // the Era + Set dropdowns (keeps a still-valid selection) and every facet count
+  pruneSelection();            // drop selected products no longer in the data
   updateKPIs();
+  // Count sealed products only — loose packs are reference data, not ranked.
+  document.getElementById('kpi-total').textContent = analysisProducts().length;
   renderOverview();
-  applyBoardLens();   // re-render the active board lens (lens state persists across reloads)
+  applyBoardLens();            // the active board lens (the lens persists across reloads)
   cmpHist.refresh();
   renderScatterChart();
   cmpSvb.refresh();
+  renderSelectionBar();
   initScenario();
-
   renderPortfolio();
   renderAlerts();
-
   // Header "last updated" reflects the newest snapshot date (data freshness),
   // not when the page happened to load.
   updateLastUpdated();
-  // Count sealed products only — loose packs are reference data, not ranked.
-  document.getElementById('kpi-total').textContent = analysisProducts().length;
 }
 
 // ============================================================
@@ -472,225 +305,8 @@ export function populateCurrencySelect() {
 // True on a phone-width viewport (the Portfolio value chart drops its axes there).
 export function isNarrowViewport() { return window.matchMedia('(max-width: 680px)').matches; }
 
-// Portfolio editor wiring (the Portfolio tab itself is portfolio/*.js).
-document.getElementById('portfolio-add-btn').addEventListener('click', commitHolding);
-document.getElementById('portfolio-cancel-btn').addEventListener('click', exitPortfolioEdit);
-document.getElementById('ledger-csv-btn').addEventListener('click', exportLedgerCsv);
-
 // ============================================================
-// PRICE ALERTS (signed-in only)
-// ============================================================
-// The alerts themselves are portfolio/alerts.js; this is the editor wiring.
-document.getElementById('alert-add-btn').addEventListener('click', addOrUpdateAlert);
-document.getElementById('alert-type').addEventListener('change', e => {
-  const fair = e.target.value === 'fair';
-  const inp = document.getElementById('alert-target');
-  inp.placeholder = fair ? '% below fair, e.g. 10' : 'Buy below € / unit';
-  inp.step = fair ? '1' : '0.01';
-  inp.max  = fair ? '90' : '';
-});
-
-// ============================================================
-// MODAL DIALOGS — focus management (WCAG 2.4.3, 4.1.2)
-// ============================================================
-// open/close, focus return and the closer registry are js/core/overlays.js.
-registerOverlayCloser('drill-modal', () => closeDrill());
-registerOverlayCloser('chart-zoom-modal', () => closeChartZoom());
-
-// ── Enlarged-chart wiring (the view itself is charts/zoom.js) ──
-// Leaving native fullscreen (the Android back gesture) closes the view with it.
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && zoomNativeLandscape) closeChartZoom();
-});
-// Turning the phone while the view is open flips between the rotated and the
-// plain layout — rebuild so pinch/pan follow.
-ZOOM_PORTRAIT_MQ.addEventListener('change', () => { if (zoomChart) rebuildZoomChart(); });
-
-document.querySelectorAll('.chart-expand-btn').forEach(btn => {
-  btn.addEventListener('click', () => openChartZoom(btn.dataset.chart));
-});
-document.getElementById('chart-zoom-close').addEventListener('click', closeChartZoom);
-document.getElementById('chart-zoom-reset').addEventListener('click', () => { if (zoomChart) zoomChart.resetZoom(); });
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { dismissTopOverlay(); return; }
-  if (e.key !== 'Tab') return;
-  const open = topOverlay();
-  if (!open) return;
-  const items = focusablesIn(open);
-  if (!items.length) { e.preventDefault(); return; }
-  const first = items[0], last = items[items.length - 1];
-  const outside = !open.contains(document.activeElement);
-  if (e.shiftKey && (document.activeElement === first || outside)) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && (document.activeElement === last || outside)) { e.preventDefault(); first.focus(); }
-});
-
-// Backdrop click closes, for every overlay.
-document.querySelectorAll('.modal-overlay').forEach(overlay => {
-  overlay.addEventListener('click', e => {
-    if (e.target === e.currentTarget) dismissTopOverlay();
-  });
-});
-
-// Welcome cards: the title is the keyboard/screen-reader affordance for a card
-// that navigates. stopPropagation so the card's own click doesn't fire twice.
-document.querySelectorAll('.card-title').forEach(btn => {
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    document.querySelector(`.tab-bar .tab-btn[data-tab="${btn.dataset.goto}"]`)?.click();
-  });
-});
-
-// Fair-price method dialog. Three openers: the board's confidence button, and
-// the demo page's and Welcome tab's "How the fair price works" links — the
-// method is the same explanation whichever side of the login you are on.
-[...document.querySelectorAll('.method-open')].forEach(btn => {
-  btn.addEventListener('click', () => openOverlay('method-modal'));
-});
-document.getElementById('method-close').addEventListener('click', () => closeOverlay('method-modal'));
-
-// Glossary dialog — every term, defined once, reachable from the logged-out
-// demo page and the signed-in Welcome tab alike.
-[...document.querySelectorAll('.glossary-open')].forEach(btn => {
-  btn.addEventListener('click', () => openOverlay('glossary-modal'));
-});
-document.getElementById('glossary-close').addEventListener('click', () => closeOverlay('glossary-modal'));
-
-// Privacy + What's-new dialogs — the launch trust surfaces, opened by class from
-// the app-wide footer (reachable from every tab and logged out).
-[...document.querySelectorAll('.privacy-open')].forEach(btn => {
-  btn.addEventListener('click', () => openOverlay('privacy-modal'));
-});
-document.getElementById('privacy-close').addEventListener('click', () => closeOverlay('privacy-modal'));
-[...document.querySelectorAll('.changelog-open')].forEach(btn => {
-  btn.addEventListener('click', () => openOverlay('changelog-modal'));
-});
-document.getElementById('changelog-close').addEventListener('click', () => closeOverlay('changelog-modal'));
-
-// Format guide modal
-document.getElementById('guide-btn').addEventListener('click', () => openOverlay('guide-modal'));
-document.getElementById('guide-close').addEventListener('click', () => closeOverlay('guide-modal'));
-
-// ── Product drill-down close wiring ── (the what-if is drill/scenario.js)
-// Backdrop click and Escape are handled centrally by the modal-dialog block
-// above (which also restores focus to the board row that opened this).
-document.getElementById('drill-close').addEventListener('click', closeDrill);
-
-// ============================================================
-// TAB SWITCHING
-// ============================================================
-
-tabButtons.forEach(btn => {
-  btn.addEventListener('click', () => activateTab(btn, false));
-  btn.addEventListener('keydown', e => {
-    const keys = { ArrowRight: 1, ArrowLeft: -1 };
-    if (!(e.key in keys) && e.key !== 'Home' && e.key !== 'End') return;
-    // Hidden tabs (.sb-only / .admin-only) must be skipped, not landed on.
-    const shown = tabButtons.filter(b => b.offsetParent !== null);
-    if (!shown.length) return;
-    e.preventDefault();
-    const i = shown.indexOf(btn);
-    const next = e.key === 'Home' ? shown[0]
-      : e.key === 'End' ? shown[shown.length - 1]
-      : shown[(i + keys[e.key] + shown.length) % shown.length];
-    activateTab(next, true);
-  });
-});
-
-// ============================================================
-// DATA ENTRY TAB
-// ============================================================
-// The grid, its advisory strips and the .xlsx export are entry/data-entry.js;
-// the wiring below stays here until each feature gets its own init (phase 4).
-
-// Guard: a focused <input type="number"> steps its value on mouse-wheel scroll
-// (and would fire 'input', writing to entryData). Scrolling the page with the
-// cursor over a focused price cell once silently set it to 0.01 — one step from
-// empty — and that reached the DB. Blur on wheel so scrolling never edits a
-// number field; the value is only ever changed by typing or paste. One global
-// capture-phase listener covers every number input (entry, alerts, portfolio).
-document.addEventListener('wheel', e => {
-  const el = e.target;
-  if (el instanceof HTMLInputElement && el.type === 'number' && document.activeElement === el) {
-    e.preventDefault(); // stop this tick from stepping the value…
-    el.blur();          // …and drop focus so further scrolling is safe
-  }
-}, { passive: false });
-
-// ── Add new product ──────────────────────────────────────────
-document.getElementById('add-product-btn').addEventListener('click', () => {
-  const name    = document.getElementById('new-product-name').value.trim();
-  const type    = document.getElementById('new-product-type').value;
-  const release = document.getElementById('new-product-release').value;
-  const price   = parseFloat(document.getElementById('new-product-price').value);
-  const sv      = parseFloat(document.getElementById('new-product-sv').value);
-  const packsRaw = document.getElementById('new-product-packs').value.trim();
-  const packs    = packsRaw === '' ? null : parseInt(packsRaw, 10);
-  const errEl   = document.getElementById('add-product-error');
-
-  // Validate
-  const errs = [];
-  if (!name)                           errs.push('Product name is required.');
-  if (state.products.find(p => p.name === name) || state.pendingProducts.find(p => p.name === name))
-                                        errs.push('A product with this name already exists.');
-  if (!release)                        errs.push('Release date is required.');
-  if (isNaN(price) || price <= 0)      errs.push('Price must be a positive number.');
-  if (isNaN(sv)    || sv < 0)          errs.push('Set Value must be a non-negative number.');
-  if (packsRaw !== '' && (!Number.isInteger(packs) || packs < 1))
-                                        errs.push('Packs must be a whole number ≥ 1.');
-  // A COLLECTION has no fixed pack count, so it needs one entered.
-  if (type === 'COLLECTION' && packs == null)
-                                        errs.push('A COLLECTION needs a pack count (Packs).');
-
-  if (errs.length) {
-    errEl.textContent = errs.join(' ');
-    errEl.style.display = 'block';
-    return;
-  }
-  errEl.style.display = 'none';
-
-  // Add to pending
-  state.pendingProducts.push({ name, type, release, ...(packs != null ? { packs } : {}) });
-  if (packs != null) state.productPacks[name] = packs;
-
-  // Pre-fill entry data with the initial price/sv
-  state.entryData[name] = { price, setVal: sv };
-
-  // Store URL if provided
-  const urlVal = document.getElementById('new-product-url').value.trim();
-  if (urlVal) state.productUrls[name] = urlVal;
-
-  // Store Cardmarket product id if provided
-  const cmidVal = document.getElementById('new-product-cmid').value.trim();
-  if (cmidVal) state.productCmIds[name] = parseInt(cmidVal, 10);
-
-  // Store Cardmarket expansion id if provided
-  const expidVal = document.getElementById('new-product-expid').value.trim();
-  if (expidVal) state.productExpIds[name] = parseInt(expidVal, 10);
-
-  // Clear form
-  document.getElementById('new-product-name').value  = '';
-  document.getElementById('new-product-price').value = '';
-  document.getElementById('new-product-sv').value    = '';
-  document.getElementById('new-product-url').value   = '';
-  document.getElementById('new-product-cmid').value  = '';
-  document.getElementById('new-product-expid').value = '';
-  document.getElementById('new-product-packs').value = '';
-
-  renderEntryTable();
-});
-
-// Data Entry quick-tools (static markup, wired once).
-document.getElementById('entry-prefill-btn').addEventListener('click', prefillFromLast);
-document.getElementById('entry-next-empty-btn').addEventListener('click', focusNextEmpty);
-
-// ── Export .xlsx ─────────────────────────────────────────────
-document.getElementById('export-xlsx-btn').addEventListener('click', () => {
-  if (confirmSuspiciousEntries('Export') && confirmIfIncomplete('Export')) exportXlsx();
-});
-
-// ============================================================
-// INIT
+// INIT — wire every control, then the first render
 // ============================================================
 // Guard: the app depends on Chart.js and SheetJS loading from their CDNs.
 // If a network/CDN failure or blocker left them undefined, show a clear
@@ -714,29 +330,27 @@ if (typeof Chart === 'undefined' || typeof XLSX === 'undefined') {
 Chart.defaults.color = COLOR.axis;
 Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
 
-recomputeScores(state.products, state.ageThreshold); // apply the default age threshold to the initial data
-recomputeFit();                          // age-fit line + per-product fair price (threshold-independent)
-populateEraFilter();                     // fill Era + Set dropdowns and every facet count
-renderSavedViews();                      // list any saved filter combos (localStorage)
-updateKPIs();
-renderOverview();
-applyBoardLens();   // shows + renders the active board lens (Value by default)
-cmpHist.init();
-renderScatterChart();
-cmpSvb.init();
-renderSelectionBar();
-initScenario();
-populateCurrencySelect();
-renderPortfolio();
-renderAlerts();
-updateLastUpdated();
-renderDataSourceBanner();    // honest from the first frame: this is sample data
-initSectionDescriptions();   // static markup — runs once, not on data reload
-initRangePills();            // the 7D…All pills on every time-series chart
-document.getElementById('sv-slider').addEventListener('input', updateScenario);
-document.getElementById('price-slider').addEventListener('input', updateScenario);
-document.getElementById('scenario-reset').addEventListener('click', initScenario);
-// Global display-currency picker: switch the unit every price on the page is
+// Wire every control once, section by section down the page. A wire…() only adds
+// listeners and registers its dialogs and range pills; nothing renders yet.
+wireOverlays();        // Escape, the focus trap and the backdrop click, for every dialog
+wireTabs();
+wireInfoDialogs();
+wireFilters();
+wireOverview();
+wireBoard();
+wireLenses();
+wireSelection();
+cmpHist.wire();
+cmpSvb.wire();
+wireChartZoom();
+wireDrill();
+wireScenario();
+wireValueChart();
+wireHoldings();
+wireLedger();
+wireAlerts();
+wireDataEntry();
+// The global display-currency picker: switch the unit every price on the page is
 // shown in, then persist the choice. Re-renders every money-bearing view (not
 // just the portfolio) — the ratio metrics (SV/Booster, Wtd. Score) are unchanged
 // by a currency switch, so their charts/tables are left alone.
@@ -748,6 +362,15 @@ document.getElementById('display-currency').addEventListener('change', e => {
 // Fetch live FX rates once, then reveal the extra currencies and re-render with
 // real rates (the initial € view is correct meanwhile). Best-effort — a blocked
 // fetch just leaves the picker on €.
+
+// First render, of the sample data until a loader replaces it.
+populateCurrencySelect();
+renderSavedViews();          // list any saved filter combos (localStorage)
+renderAll();
+renderDataSourceBanner();    // honest from the first frame: this is sample data
+initSectionDescriptions();   // static markup — runs once, not on data reload
+initRangePills();            // the 7D…All pills on every time-series chart
+
 fetchFxRates(reportClientError).then(() => { populateCurrencySelect(); renderCurrencySensitive(); });
 
 // ============================================================
@@ -775,18 +398,12 @@ async function tryAutoLoad() {
 }
 
 // ============================================================
-// SUPABASE — optional cloud sync + per-user auth
-// ------------------------------------------------------------
-// Active only when window.SUPABASE_CONFIG.url and .anonKey are both set.
-// When inactive, none of this runs and the app behaves exactly as the plain
-// static/xlsx version (tryAutoLoad + ?admin gate). Security lives in the
-// database's Row-Level Security policies (see supabase/schema.sql), not here.
-// ============================================================
-// The code is js/cloud/*.js; boot() below wires it up.
-
-// ============================================================
 // BOOT — choose data source based on whether Supabase is configured
 // ============================================================
+// The cloud side (js/cloud/*.js) is active only when window.SUPABASE_CONFIG.url
+// and .anonKey are both set. When inactive, none of it runs and the app behaves
+// exactly as the plain static/xlsx version. Security lives in the database's
+// Row-Level Security policies (see supabase/schema.sql), not here.
 (async function boot() {
   if (!SB_ENABLED) {
     // Plain static mode: unchanged behaviour.

@@ -1,7 +1,6 @@
 // Dialogs: open/close with focus management, the closer registry, and the
 // topmost-overlay lookup the keyboard trap uses (WCAG 2.4.3, 4.1.2).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 // Every .modal-overlay is a real dialog (role/aria-modal/accessible name in the
 // markup). This adds the behaviour those attributes promise: opening moves
@@ -56,4 +55,28 @@ export function dismissTopOverlay() {
   if (!top) return false;
   (OVERLAY_CLOSERS[top.id] || (() => closeOverlay(top.id)))();
   return true;
+}
+
+// Every .modal-overlay: Escape closes the top one, Tab stays inside it, and a
+// backdrop click closes it. Wired once at start-up (app.js).
+export function wireOverlays() {
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { dismissTopOverlay(); return; }
+    if (e.key !== 'Tab') return;
+    const open = topOverlay();
+    if (!open) return;
+    const items = focusablesIn(open);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    const outside = !open.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || outside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || outside)) { e.preventDefault(); first.focus(); }
+  });
+
+  // Backdrop click closes, for every overlay.
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === e.currentTarget) dismissTopOverlay();
+    });
+  });
 }

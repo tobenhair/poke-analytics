@@ -1,7 +1,6 @@
 // Display currency: the EUR→currency rates and their metadata. € stays the only
 // stored unit; conversion happens at render time (see format.js money()).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 import { state } from './state.js';
 

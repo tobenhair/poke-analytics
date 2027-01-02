@@ -1,7 +1,6 @@
 // The board's Relative and Momentum lenses, and the set-vs-product bar chart
 // they carry.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { boardSets, renderBoardList, setBoardHint } from './board.js';
 import { visibleProducts } from './filters.js';
@@ -235,4 +234,20 @@ function momentumRowTr(p, m) {
   tr.addEventListener('click', e => { if (e.target.closest('.sel-check')) return; openDrill(p.name); });
   tr.querySelector('.row-open').addEventListener('click', e => { e.stopPropagation(); openDrill(p.name); });
   return tr;
+}
+
+// Wired once at start-up (app.js).
+export function wireLenses() {
+  // The comparison chart's Sets ⇄ Products toggle (Relative / Momentum lenses).
+  document.querySelectorAll('#board-chart-mode .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      state.boardChartMode = pill.dataset.mode;
+      document.querySelectorAll('#board-chart-mode .pill').forEach(p => {
+        const on = p.dataset.mode === state.boardChartMode;
+        p.classList.toggle('active', on);
+        p.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderBoardLensChart();
+    });
+  });
 }

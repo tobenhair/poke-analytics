@@ -1,6 +1,5 @@
 // The shared time x-axis for every time-series chart, and the 7D…All range pills.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 import { state } from '../core/state.js';
 

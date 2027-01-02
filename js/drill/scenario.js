@@ -1,8 +1,7 @@
 // The what-if sandbox inside the drill-down, always scoped to the product on
 // screen (state.scenarioProduct): Set Value and price sliders through
 // metrics.js scenarioOutcome().
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { money } from '../core/format.js';
 import { COLOR, alpha } from '../core/palette.js';
@@ -90,4 +89,11 @@ export function updateScenario() {
     sig.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-dot"/></svg> ' + ui.text;
     sig.style.color = ui.color; sig.style.borderColor = ui.border;
   }
+}
+
+// The what-if sliders. Wired once at start-up (app.js).
+export function wireScenario() {
+  document.getElementById('sv-slider').addEventListener('input', updateScenario);
+  document.getElementById('price-slider').addEventListener('input', updateScenario);
+  document.getElementById('scenario-reset').addEventListener('click', initScenario);
 }

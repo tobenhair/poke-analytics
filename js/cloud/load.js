@@ -1,8 +1,7 @@
 // Signed-in load: read products / snapshots / the user's own rows, pivot the
 // snapshot rows back into the aligned per-product series, and hand them to
 // applyNewData() — the same path the workbook takes.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { applyNewData, populateCurrencySelect, setDataSource, setStatus } from '../app.js';
 import { allSnapshots } from './client.js';

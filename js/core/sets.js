@@ -1,8 +1,7 @@
 // Set identity: the set key a product belongs to (its name with the SKU suffix
 // stripped — the board tree, the Set facet and the loose-pack lookup group by
 // it), and the TCGdex set-logo map, fetched lazily and best-effort.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 // ── Set logos (TCGdex) ──
 // A name→logo-base-URL map, fetched once (lazily, on the first drill-down) from

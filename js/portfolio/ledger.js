@@ -1,7 +1,6 @@
 // The Transaction Log: the buy / sell ledger (metrics.js buildLedger), its
 // append-only purchase rows, and the CSV export.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { setStatus } from '../app.js';
 import { fmt, money, round2, withSign } from '../core/format.js';
@@ -127,4 +126,9 @@ export function exportLedgerCsv() {
   a.href = url; a.download = 'transaction-log.csv';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+// Wired once at start-up (app.js).
+export function wireLedger() {
+  document.getElementById('ledger-csv-btn').addEventListener('click', exportLedgerCsv);
 }

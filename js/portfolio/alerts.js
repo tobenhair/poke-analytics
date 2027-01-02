@@ -1,7 +1,6 @@
 // Price Alerts (signed-in): fixed € and %-under-fair buy targets, their
 // triggered state, the board's bell flag, and the auto-saved rows.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { analysisProducts, setStatus } from '../app.js';
 import { updateTable } from '../analysis/board.js';
@@ -180,4 +179,16 @@ async function deleteAlertRow(name) {
   const { error } = await state.sbClient.from('alerts').delete()
     .eq('user_id', state.sbUser.id).eq('product_id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
+}
+
+// The alert editor. Wired once at start-up (app.js).
+export function wireAlerts() {
+  document.getElementById('alert-add-btn').addEventListener('click', addOrUpdateAlert);
+  document.getElementById('alert-type').addEventListener('change', e => {
+    const fair = e.target.value === 'fair';
+    const inp = document.getElementById('alert-target');
+    inp.placeholder = fair ? '% below fair, e.g. 10' : 'Buy below € / unit';
+    inp.step = fair ? '1' : '0.01';
+    inp.max  = fair ? '90' : '';
+  });
 }

@@ -1,8 +1,7 @@
 // Data Entry (admin): the price / set-value grid with its advisory strips,
 // prefill and bulk paste, staleness, and the .xlsx export. The buffers it edits
 // (entryData, productUrls, …) live in core/state.js.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { formatISO, setStatus } from '../app.js';
 import { fmt, typeBadge } from '../core/format.js';
@@ -626,4 +625,95 @@ export function exportXlsx() {
   // Download
   const date = new Date().toISOString().slice(0,10);
   XLSX.writeFile(wb, `pokemon_analytics_${date}.xlsx`);
+}
+
+// Add a new product to the pending list (saved with the rest of Data Entry).
+function addProduct() {
+  const name    = document.getElementById('new-product-name').value.trim();
+  const type    = document.getElementById('new-product-type').value;
+  const release = document.getElementById('new-product-release').value;
+  const price   = parseFloat(document.getElementById('new-product-price').value);
+  const sv      = parseFloat(document.getElementById('new-product-sv').value);
+  const packsRaw = document.getElementById('new-product-packs').value.trim();
+  const packs    = packsRaw === '' ? null : parseInt(packsRaw, 10);
+  const errEl   = document.getElementById('add-product-error');
+
+  // Validate
+  const errs = [];
+  if (!name)                           errs.push('Product name is required.');
+  if (state.products.find(p => p.name === name) || state.pendingProducts.find(p => p.name === name))
+                                        errs.push('A product with this name already exists.');
+  if (!release)                        errs.push('Release date is required.');
+  if (isNaN(price) || price <= 0)      errs.push('Price must be a positive number.');
+  if (isNaN(sv)    || sv < 0)          errs.push('Set Value must be a non-negative number.');
+  if (packsRaw !== '' && (!Number.isInteger(packs) || packs < 1))
+                                        errs.push('Packs must be a whole number ≥ 1.');
+  // A COLLECTION has no fixed pack count, so it needs one entered.
+  if (type === 'COLLECTION' && packs == null)
+                                        errs.push('A COLLECTION needs a pack count (Packs).');
+
+  if (errs.length) {
+    errEl.textContent = errs.join(' ');
+    errEl.style.display = 'block';
+    return;
+  }
+  errEl.style.display = 'none';
+
+  // Add to pending
+  state.pendingProducts.push({ name, type, release, ...(packs != null ? { packs } : {}) });
+  if (packs != null) state.productPacks[name] = packs;
+
+  // Pre-fill entry data with the initial price/sv
+  state.entryData[name] = { price, setVal: sv };
+
+  // Store URL if provided
+  const urlVal = document.getElementById('new-product-url').value.trim();
+  if (urlVal) state.productUrls[name] = urlVal;
+
+  // Store Cardmarket product id if provided
+  const cmidVal = document.getElementById('new-product-cmid').value.trim();
+  if (cmidVal) state.productCmIds[name] = parseInt(cmidVal, 10);
+
+  // Store Cardmarket expansion id if provided
+  const expidVal = document.getElementById('new-product-expid').value.trim();
+  if (expidVal) state.productExpIds[name] = parseInt(expidVal, 10);
+
+  // Clear form
+  document.getElementById('new-product-name').value  = '';
+  document.getElementById('new-product-price').value = '';
+  document.getElementById('new-product-sv').value    = '';
+  document.getElementById('new-product-url').value   = '';
+  document.getElementById('new-product-cmid').value  = '';
+  document.getElementById('new-product-expid').value = '';
+  document.getElementById('new-product-packs').value = '';
+
+  renderEntryTable();
+}
+
+// Wired once at start-up (app.js).
+export function wireDataEntry() {
+  // Guard: a focused <input type="number"> steps its value on mouse-wheel scroll
+  // (and would fire 'input', writing to entryData). Scrolling the page with the
+  // cursor over a focused price cell once silently set it to 0.01 — one step from
+  // empty — and that reached the DB. Blur on wheel so scrolling never edits a
+  // number field; the value is only ever changed by typing or paste. One global
+  // capture-phase listener covers every number input (entry, alerts, portfolio).
+  document.addEventListener('wheel', e => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === 'number' && document.activeElement === el) {
+      e.preventDefault(); // stop this tick from stepping the value…
+      el.blur();          // …and drop focus so further scrolling is safe
+    }
+  }, { passive: false });
+
+  document.getElementById('add-product-btn').addEventListener('click', addProduct);
+
+  // Data Entry quick-tools (static markup, wired once).
+  document.getElementById('entry-prefill-btn').addEventListener('click', prefillFromLast);
+  document.getElementById('entry-next-empty-btn').addEventListener('click', focusNextEmpty);
+
+  // ── Export .xlsx ─────────────────────────────────────────────
+  document.getElementById('export-xlsx-btn').addEventListener('click', () => {
+    if (confirmSuspiciousEntries('Export') && confirmIfIncomplete('Export')) exportXlsx();
+  });
 }

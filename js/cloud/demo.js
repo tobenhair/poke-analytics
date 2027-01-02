@@ -1,8 +1,7 @@
 // The logged-out demo page: the anonymous read of the newest sets, its
 // read-only panels, and the animated sample charts (illustrative data, badged
 // Sample — the demo never shows a real fair price).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 //
 // ── Demo "see it in action" illustrations ──
 // Three sample SVG charts that draw on when scrolled into view, teaching the

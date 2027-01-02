@@ -2,8 +2,7 @@
 // Most-Valuable list, and the add / buy-more / edit / sell editor with its
 // auto-saved rows. The data lives in core/state.js (holdings, sales, purchases).
 // Unrealised P&L = (latest tracked price − cost basis) × quantity — derived, never stored.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { analysisProducts, fairPriceTrusted, setStatus } from '../app.js';
 import { computeMomentum } from '../analysis/lenses.js';
@@ -423,4 +422,10 @@ async function deleteSaleRow(id) {
   if (!state.sbUser) return;
   const { error } = await state.sbClient.from('sales').delete().eq('user_id', state.sbUser.id).eq('id', id);
   setStatus('portfolio-status', error ? '✕ Remove failed: ' + error.message : '✓ Removed', !!error);
+}
+
+// The holdings editor. Wired once at start-up (app.js).
+export function wireHoldings() {
+  document.getElementById('portfolio-add-btn').addEventListener('click', commitHolding);
+  document.getElementById('portfolio-cancel-btn').addEventListener('click', exitPortfolioEdit);
 }

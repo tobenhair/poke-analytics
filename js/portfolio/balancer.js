@@ -1,7 +1,6 @@
 // Concentration & Rebalance: holding value by set / release year / type, the
 // over-exposure flags, and fair-price-aware rebalance buys.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { analysisProducts, fairPriceTrusted } from '../app.js';
 import { typeBadge } from '../core/format.js';

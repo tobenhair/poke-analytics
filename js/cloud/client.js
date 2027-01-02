@@ -1,8 +1,7 @@
 // The optional Supabase connection: the config gate (SB_ENABLED — blank config
 // = the static/xlsx app, no network), the SDK loader, and the paginated read every
 // large table needs (PostgREST caps a response at the project's Max rows).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { state } from '../core/state.js';
 

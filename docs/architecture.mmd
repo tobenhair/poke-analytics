@@ -1,7 +1,7 @@
 flowchart TB
 %% Sealed TCG Analytics — architecture overview.
 %% This .mmd is the editable truth; docs/architecture.svg is rendered from it:
-%%   npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.svg -b transparent
+%%   npx -y @mermaid-js/mermaid-cli@11.4.2 -i docs/architecture.mmd -o docs/architecture.svg -b transparent
 %% Three gotchas if you edit:
 %%   1. the `flowchart` declaration must be the FIRST line — a leading comment
 %%      block fails to parse;
@@ -18,12 +18,14 @@ flowchart TB
   classDef job fill:#241717,stroke:#ef6a60,color:#dce6f0
   classDef note fill:#11161c,stroke:#39434f,color:#8d9aa8
 
+  init["<b>INIT</b> (js/app.js, the only module that runs code as it loads)<br/>every feature's wire…() once, then the first renderAll() of the sample data"]:::core
+  init --> boot
   boot["<b>boot()</b> — cloud mode iff SUPABASE_CONFIG has both url and anonKey"]:::core
 
   subgraph sources["Data sources"]
     direction LR
     xlsx["<b>pokemon_data.xlsx</b><br/>the tracked data"]:::src
-    db[("<b>Supabase</b> — raw inputs only<br/>products · snapshots · user_settings<br/>holdings · alerts · client_errors")]:::src
+    db[("<b>Supabase</b> — raw inputs only<br/>shared: products · snapshots · news<br/>per user: user_settings · holdings · alerts · sales · purchases<br/>beacons: client_errors · page_views")]:::src
     fb["Hardcoded fallback<br/>products / historicalData / histDates<br/>used only if the workbook fails"]:::src
   end
 
@@ -45,23 +47,26 @@ flowchart TB
   fb -.->|"parseXlsx() throws → silent fallback,<br/>the worst failure mode"| apply
 
   apply["<b>applyNewData()</b> — the one entry point for new data"]:::core
-  apply --> recomp["recomputeScores() + recomputeFit()<br/><b>must run before the first render</b>"]:::core
+  apply --> recomp["<b>renderAll()</b> — the render list<br/>recomputeScores() + recomputeFit() first,<br/>so no view renders before them"]:::core
   recomp --> views
+  cloud --> vNews["📰 <b>News</b> · renderNews()<br/>shown once the news table returns rows"]:::view
 
   metrics["<b>metrics.js</b> — the pure core<br/>boostersFromType · deriveProducts · calcAgeWeight<br/>fair price · verdict · momentum · peer residuals<br/>scenario math · set roll-ups · portfolio helpers"]:::core
   metrics -->|"imported by"| apply
   metrics -->|"imported by"| tests["tests/unit/<br/>one source of truth, not a copy"]:::note
 
-  subgraph views["Render functions — each wired into BOTH INIT and applyNewData()"]
+  subgraph views["The views renderAll() draws — at start-up and after every data load"]
     direction LR
-    vAnalysis["📊 <b>Analysis</b> — lands here on sign-in<br/>renderOverview (Where to start · Safe/Deal/Value) · 01–07<br/>updateKPIs · updateTable<br/>renderSVBChart · renderScatterChart<br/>renderRelativeValue · renderMomentum<br/>cmpHist / cmpSvb · initScenario"]:::view
-    vPortfolio["💼 <b>Portfolio</b> 01–03 · signed in<br/>renderPortfolio · renderAlerts<br/>renderPortfolioValueChart · renderBalancer"]:::view
+    vAnalysis["📊 <b>Analysis</b><br/>renderOverview (Where to start) · 01–04<br/>the board: updateTable · renderRelativeValue · renderMomentum<br/>renderScatterChart · cmpHist / cmpSvb<br/>drill-down: initScenario"]:::view
+    vPortfolio["💼 <b>Portfolio</b> · signed in<br/>renderPortfolio · renderAlerts<br/>renderPortfolioValueChart · renderBalancer · renderLedger"]:::view
     vEntry["✏️ <b>Data Entry</b> · admin only<br/>renderEntryTable · renderEntryQuality<br/><i>writes back: ☁ Save to cloud → Supabase<br/>(UI gating only — the real boundary is<br/>RLS is_admin()) · ⬇ Export → .xlsx</i>"]:::view
-    vWelcome["👋 <b>Welcome</b><br/>signed-in landing — where to go +<br/>the shared #method-modal / #glossary-modal"]:::view
+    vWelcome["👋 <b>Welcome</b> — lands here on sign-in<br/>updateKPIs (At a glance) · where to go +<br/>the shared #method-modal / #glossary-modal"]:::view
   end
 
-  subgraph jobs["Supabase side jobs — pg_cron + Resend, all optional"]
+  subgraph jobs["Supabase side jobs — pg_cron (+ Resend for the emails), all optional"]
     direction LR
+    jDaily["cardmarket-daily<br/>the daily snapshot"]:::job
+    jNews["news-fetch<br/>hourly headlines"]:::job
     jStale["staleness-reminder.sql"]:::job
     jAlert["alert-emails.sql<br/>fixed € targets only — fair alerts<br/>need the client-side fit"]:::job
     jDigest["error-digest.sql"]:::job

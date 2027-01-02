@@ -1,7 +1,6 @@
 // Colours — read from the CSS tokens (css/tokens.css), never re-typed: COLOR,
 // per-category hues, alpha fills, the comparison-series palette.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs at import time except building constants.
+// Declarations only: nothing here runs at import time except building constants.
 
 import { typeCategory } from '../../metrics.js';
 

@@ -1,7 +1,6 @@
 // §02 Age vs Value: the scatter with its fitted expected-value-for-age line,
 // highlighting the cross-filter selection; a point opens its drill-down.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from '../analysis/filters.js';
 import { CATEGORY_COLOR, COLOR } from '../core/palette.js';

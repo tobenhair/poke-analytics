@@ -1,8 +1,7 @@
 // §01 The Board — one panel, three lenses. The lens switch, the Value lens
 // (updateTable), and the shared Era → Set → Product tree with its Top-N
 // leaderboard that all three lenses render through.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from './filters.js';
 import { renderBoardLensChart, renderMomentum, renderRelativeValue } from './lenses.js';
@@ -79,7 +78,7 @@ export function applyBoardLens() {
 }
 // Render whichever lens is active. Each render fills its own <tbody> and updates
 // the shared badge + lens-hint line. Called on lens switch and by every path
-// that re-renders the board (INIT, applyNewData, type/currency/age changes).
+// that re-renders the board (the render list, type/currency/age changes).
 export function renderBoard() {
   if (state.boardLens === 'value')      updateTable();
   else if (state.boardLens === 'relative') renderRelativeValue();
@@ -320,4 +319,22 @@ export function isBuySignal(name) {
 // price moves, so both can't be true; the guard is belt-and-braces).
 export function isSellSignal(name) {
   return sellSignal(state.historicalData[name]) && !buySignal(state.historicalData[name]);
+}
+
+// Wired once at start-up (app.js).
+export function wireBoard() {
+  // The board's Value / Relative / Momentum lens toggle — swaps which table is
+  // shown and re-renders it (applyBoardLens), leaving the Type filter and search
+  // in place across lenses.
+  document.querySelectorAll('#board-lens .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      state.boardLens = pill.dataset.lens;
+      applyBoardLens();
+    });
+  });
+
+  document.getElementById('sort-select').addEventListener('change', e => {
+    state.sortKey = e.target.value;
+    updateTable();
+  });
 }

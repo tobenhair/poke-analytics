@@ -1,8 +1,7 @@
 // Collapsible section explainers: every .section-desc / .kpi-intro gets a
 // toggle (hidden, never removed), collapsed by default, remembered in
 // localStorage.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 // Every analysis section carries a .section-desc explaining what it shows —
 // invaluable on first read, pure scroll cost forever after. Measured on a
@@ -18,10 +17,6 @@
 // blocks and the button is pure chrome, so generating it keeps the HTML about
 // the content. The class names are written as literals below, so the dead-code
 // checker still sees them — no CONSTRUCTED allowlist entry needed.
-// Declared above INIT on purpose: INIT runs inline at module evaluation and
-// calls initSectionDescriptions(), so these module-level consts must already
-// be initialised — below INIT they are in the temporal dead zone and the call
-// throws, taking the rest of INIT's wiring with it.
 const DESC_KEY = 'sta-desc-collapsed';
 const DESC_SEL = '#tab-analysis .section-desc, #tab-analysis .kpi-intro, #tab-portfolio .section-desc';
 // Section ids are positional (desc-0, desc-1, …). The blocks are static markup,

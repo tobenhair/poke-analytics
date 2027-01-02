@@ -1,8 +1,7 @@
 // "Where to start" — the Analysis tab's one answer, four lenses (Safe pick,
 // Best deal, Best value, Consider selling) — and the Welcome tab's
 // At-a-glance KPI strip.
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
 import { visibleProducts } from './filters.js';
 import { analysisProducts, fairPriceTrusted } from '../app.js';
@@ -181,4 +180,17 @@ export function renderOverview() {
   }
   list.innerHTML = ranked.map((p, i) => startCard(p, lens, i + 1)).join('');
   wirePicks(list, ranked);
+}
+
+// Wired once at start-up (app.js).
+export function wireOverview() {
+  // The "Where to start" lens toggle (Safe / Deal / Value) re-ranks the lead
+  // shortlist without touching anything else. syncLensPills() reflects the
+  // effective lens (Deal falls back to Safe on a weak fit).
+  document.querySelectorAll('#start-lens .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      state.startLens = pill.dataset.lens;
+      renderOverview();
+    });
+  });
 }

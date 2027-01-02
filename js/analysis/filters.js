@@ -1,14 +1,14 @@
 // Scope facets (type, era, set, price and age ranges) — one predicate,
 // passesScope(), behind every analytical view — with their live counts, the
 // More-filters disclosure, Reset, and the saved views (localStorage).
-// Part of the index.html split (IMPLEMENTATION.md item 17). Declarations only:
-// nothing here runs when the module loads.
+// Declarations only: nothing here runs when the module loads (app.js runs it).
 
-import { applyBoardLens, boardSets } from './board.js';
+import { applyBoardLens, boardSets, renderBoard, updateTable } from './board.js';
 import { analysisProducts, applyTypeFilter } from '../app.js';
 import { setLogoKey } from '../core/sets.js';
 import { state } from '../core/state.js';
-import { eraForRelease, groupEras, typeCategory } from '../../metrics.js';
+import { eraForRelease, groupEras, recomputeScores, typeCategory } from '../../metrics.js';
+import { updateKPIs } from './overview.js';
 
 // The product pool the analytical charts and comparison views render — the two
 // global scope filters (type category + era) applied, without the board's
@@ -121,7 +121,7 @@ export function updateFilterChrome() {
   if (reset) reset.hidden = !anyActive;
 }
 // Era + Set dropdowns (with counts) are (re)built by refreshFacetCounts(); this
-// keeps the original name as the data-load entry point (INIT / applyNewData call
+// keeps the original name as the data-load entry point (the render list calls
 // it) — it also drops a still-selected era/set that left the data.
 export function populateEraFilter() { refreshFacetCounts(); }
 // ── The advanced-facet disclosure ────────────────────────────
@@ -214,4 +214,116 @@ export function applyView(v) {
     setMoreFilters(true);
   applyBoardLens();    // the lens may have changed
   applyTypeFilter();   // re-scope, refresh counts, re-render every view
+}
+
+// Leading + trailing debounce: run immediately when idle (so a first keystroke
+// feels instant), then coalesce a burst of keystrokes into one trailing call.
+// renderBoard() reads state.searchTerm (set synchronously by the search box), so
+// every invocation — leading or trailing — uses the latest query, no stale args.
+function debounce(fn, delay) {
+  let timer = null, last = 0;
+  return (...args) => {
+    const now = Date.now();
+    clearTimeout(timer);
+    if (now - last >= delay) { last = now; fn(...args); }
+    else timer = setTimeout(() => { last = Date.now(); fn(...args); }, delay);
+  };
+}
+
+// The filter controls: the Type pills and Era (the two catalogue-wide scope
+// axes), the board's search + verdict, the advanced facets, saved views and the
+// age threshold. Wired once at start-up (app.js).
+export function wireFilters() {
+  // Board type pills (BOX/ETB/BUNDLE) are now the global type filter: scoped to
+  // #type-filters so they don't collide with the comparison views' own mode
+  // pills, and they re-render every analytical view — not just the board table.
+  document.querySelectorAll('#type-filters .pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('#type-filters .pill').forEach(p => {
+        p.classList.remove('active');
+        p.setAttribute('aria-pressed', 'false');
+      });
+      pill.classList.add('active');
+      pill.setAttribute('aria-pressed', 'true');
+      state.activeType = pill.dataset.type;
+      applyTypeFilter();
+    });
+  });
+
+  // Era scope filter — a second global scoping axis beside the Type pills. Like
+  // applyTypeFilter, it re-renders every view that reads visibleProducts().
+  document.getElementById('era-filter').addEventListener('change', e => {
+    state.activeEra = e.target.value;
+    applyTypeFilter();
+  });
+
+  // Debounce the board's per-keystroke tree rebuild: updateTable() is O(N) and, as
+  // the catalogue grows, re-running it on every character is the board's worst hot
+  // path (measured ~50–92 ms/keystroke at 200–400 products — see ROADMAP scale
+  // work). updateFilterChrome() stays synchronous — it's cheap and keeps the Reset
+  // control in step with what's typed.
+  const debouncedRenderBoard = debounce(renderBoard, 160);
+  document.getElementById('board-search').addEventListener('input', e => {
+    state.searchTerm = e.target.value;
+    updateFilterChrome();       // cheap, immediate: reset-control visibility
+    debouncedRenderBoard();     // expensive tree rebuild — debounced
+  });
+
+  document.getElementById('verdict-filter').addEventListener('change', e => {
+    state.verdictFilter = e.target.value;
+    updateFilterChrome();
+    updateTable();
+  });
+
+  // ── Advanced facets ──────────────────────────────────────────
+  document.getElementById('more-filters-btn').addEventListener('click', () => setMoreFilters(!state.showMoreFilters));
+
+  document.getElementById('set-filter').addEventListener('change', e => {
+    state.activeSet = e.target.value;
+    applyTypeFilter();
+  });
+
+  // Price / age range inputs — canonical € / years, an open end when blank. Each
+  // re-scopes every view (like the other facets) via applyTypeFilter.
+  ['price-min', 'price-max', 'age-min', 'age-max'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      state.priceMin = readRange('price-min'); state.priceMax = readRange('price-max');
+      state.ageMin   = readRange('age-min');   state.ageMax   = readRange('age-max');
+      applyTypeFilter();
+    });
+  });
+
+  document.getElementById('reset-filters').addEventListener('click', resetFilters);
+
+  // ── Saved views ──────────────────────────────────────────────
+  document.getElementById('saved-views').addEventListener('change', e => {
+    const v = loadSavedViews().find(x => x.name === e.target.value);
+    if (v) applyView(v);
+    e.target.value = '';   // the picker is an action, not a persistent selection
+  });
+  document.getElementById('save-view').addEventListener('click', () => {
+    const input = document.getElementById('view-name');
+    const name = input.value.trim();
+    if (!name) { input.focus(); return; }
+    const views = loadSavedViews().filter(v => v.name !== name);   // replace a same-named view
+    views.push(captureView(name));
+    persistSavedViews(views);
+    renderSavedViews();
+    input.value = '';
+  });
+  document.getElementById('delete-view').addEventListener('click', () => {
+    const sel = document.getElementById('saved-views');
+    const name = sel.value;
+    if (!name) return;
+    persistSavedViews(loadSavedViews().filter(v => v.name !== name));
+    renderSavedViews();
+  });
+
+  document.getElementById('age-threshold-slider').addEventListener('input', e => {
+    state.ageThreshold = parseFloat(e.target.value);
+    document.getElementById('age-threshold-display').textContent = state.ageThreshold.toFixed(1);
+    recomputeScores(state.products, state.ageThreshold);
+    updateKPIs();
+    renderBoard();
+  });
 }
